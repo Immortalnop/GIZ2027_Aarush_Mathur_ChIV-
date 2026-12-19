@@ -13,3 +13,6 @@ logs/*
 
 # Private study guide (never committed)
 /PROJECT_GUIDE.md
+
+# Downloaded public datasets (scripts/fetch_datasets.py)
+/data/external/

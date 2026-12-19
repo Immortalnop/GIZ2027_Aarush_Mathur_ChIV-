@@ -139,13 +139,30 @@ encoded, homoglyphs. That is 42 inputs with secrets or traps.
 
 Full tables: `docs/results.md` and `docs/results_ollama.md`. The model's weakest section is *Änderungen* (F1 0.53): it often lists a change only under *Arbeiten*. Nothing is lost, because the technician sees both sections before approval, but this is the first thing to improve.
 
-**Automated tests:** 553 deterministic tests run in about 10 seconds without a model (CI). The leakage test
+**Public data.** No public dataset of German on-site notes with passwords exists, so the guardrail was also
+tested on data we did not write (`scripts/fetch_datasets.py`, `scripts/benchmark_datasets.py`):
+
+| Test | Data | Result |
+| --- | --- | --- |
+| False alarms (tickets contain no secrets) | 13,178 German IT support tickets (CC BY-NC 4.0) + 300 real anonymised IT tickets (CC BY 4.0) | 0 tickets flagged (before the fixes: 74 false alarms in 63 tickets) |
+| Real vendor defaults after `Passwort:` / `Kennwort lautet` / `Zugangsdaten: u / p` | 1,527 user/password pairs from DefaultCreds (MIT) | 99.1 % / 99.1 % / 100 % |
+| Same, in a login pair (`Router-Login: u/p`) | same | 63 % (before: 21 %) |
+
+The benchmark found three real faults, all fixed and pinned as tests: product names such as
+`TL-R600VPN-Gerät` were flagged as random tokens; a trailing `!` of a password in a login pair stayed
+visible; and a very short user name (`Zugangsdaten: sa / X`) made the password leak. The remaining misses
+in login pairs are default passwords that are ordinary words with a different user (`manager/friend`),
+left out on purpose so that role pairs such as `Account admin/user` are not redacted. A 1,414-entry
+default-password list (MIT) is now bundled.
+
+**Automated tests:** 602 deterministic tests run in about 15 seconds without a model (CI). The leakage test
 runs all 42 inputs through three adapters: rule-based, an *echo* model that copies the whole input into its
 answer, and a *leaky* model that invents secrets. It checks every output channel. A Hypothesis fuzz test
 generates 1,200 keyword secrets, 300 JSON-field secrets and 300 sets of benign technical tokens with a fixed
 seed. `pytest -m llm` repeats the leak and quality tests against the real local model.
 
-**Limitations.** Twelve scenarios is a small set, and F1 uses fuzzy matching against our own gold reports. A
+**Limitations.** Twelve scenarios is a small set (the public-data benchmark covers false alarms and default
+passwords, not the full extraction task), and F1 uses fuzzy matching against our own gold reports. A
 secret described only in words, with no keyword nearby, needs layer 4 or the human approval step. The
 scenarios should be reviewed by a native-speaking technician.
 

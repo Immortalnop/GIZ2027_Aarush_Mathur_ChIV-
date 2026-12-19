@@ -6,7 +6,7 @@ Handles
 - up to three filler words before an explicit separator: "pw steht hier: X"
 - the value on the next line, or broken across two lines
 - quoted values with spaces: Passwort: "mein geheimes Wort 7"
-- user/password pairs: "Zugangsdaten: admin / X"
+- user/password pairs: "Zugangsdaten: admin / X", "Router-Login: admin/admin" (vendor defaults, see defaults.py)
 - reversed order: "X ist das neue Passwort"
 - secrets described in words: "Kennwort ist der Firmenname rückwärts plus 1987"
 
@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 
+from .defaults import is_default_password
 from .entropy import is_allowlisted
 
 _W = r"A-Za-zÄÖÜäöüß"
@@ -240,6 +241,15 @@ def find_keyword_spans(text: str) -> list[tuple[int, int, str, str]]:
         if _is_placeholder(value):
             continue
 
+        # "Zugangsdaten: sa / X", "Zugangsdaten: login / 8429": judge a user/password pair as a
+        # whole, before the user part ("sa", "login") is dropped as too short or as a filler word
+        pair = _PAIR.match(text[e : e + 120]) if not q else None
+        if pair and not _is_placeholder(pair.group(1)):
+            pw = pair.group(1)
+            if explicit or looks_secret(pw) or is_default_password(pw, user=value):
+                out.append((s, e + pair.end(), typ, "keyword"))
+                continue
+
         # a password described in words: redact the rest of the sentence
         if (core in STOPWORDS or not looks_secret(value)) and explicit and not weak:
             sent_end = _sentence_end(text, vstart)
@@ -254,7 +264,7 @@ def find_keyword_spans(text: str) -> list[tuple[int, int, str, str]]:
             if digits < 4 and not looks_secret(value):
                 continue
         elif weak or not explicit:
-            if not looks_secret(value):
+            if not looks_secret(value) and not is_default_password(value):
                 continue
         else:
             if len(core) < 3:
@@ -277,8 +287,9 @@ def find_keyword_spans(text: str) -> list[tuple[int, int, str, str]]:
         out.append((s, e, typ, "keyword"))
 
     for lm in _LOGIN_PAIR.finditer(text):
-        v = lm.group("v").rstrip(_EDGE_PUNCT) or lm.group("v")
-        if _is_placeholder(v) or not looks_secret(v):
+        # the whole token, like the keyword rule: "admin/Sommer2026!" must not leave the "!" behind
+        v = lm.group("v")
+        if _is_placeholder(v) or not (looks_secret(v) or is_default_password(v, user=lm.group("u"))):
             continue
         s = lm.start("v")
         out.append((s, s + len(v), "ZUGANGSDATEN", "keyword"))

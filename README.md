@@ -20,7 +20,7 @@ technician has approved it.
 
 ```bash
 make setup                         # venv + install (uv if available)
-make test                          # 553 tests, no model needed
+make test                          # 602 tests, no model needed
 .venv/bin/techdoc run S07          # draft for the "plain password" scenario
 make ui                            # approval UI → http://localhost:8501
 make eval                          # evaluation → docs/results.md
@@ -37,6 +37,102 @@ make test-llm                      # the same guarantees against the real model
 Requirements: Python ≥ 3.11 (tested on 3.12), macOS/Linux/Windows. Ollama is optional; without it the
 rule-based adapter is used.
 
+### Setup without `make` (Windows, or no `make` installed)
+
+```bash
+python -m venv .venv
+.venv/bin/pip install -e ".[dev]"          # Windows: .venv\Scripts\pip install -e ".[dev]"
+.venv/bin/python -m pytest                   # Windows: .venv\Scripts\python -m pytest
+.venv/bin/techdoc run S07                    # Windows: .venv\Scripts\techdoc run S07
+.venv/bin/python -m streamlit run app/streamlit_app.py
+```
+
+With [uv](https://docs.astral.sh/uv/): `uv venv --python 3.12 .venv && uv pip install -e ".[dev]"`.
+After `source .venv/bin/activate` the `.venv/bin/` prefix can be dropped.
+
+### All `make` targets
+
+| Target | Does |
+| --- | --- |
+| `make setup` | create `.venv` and install (uv if present, else venv + pip) |
+| `make test` | fast suite, no model (what CI runs) |
+| `make test-llm` | the same guarantees against qwen3:8b (Ollama must run; ≈ 25 min) |
+| `make eval` / `make eval-llm` | evaluation over all 42 inputs → `docs/results.md` / `docs/results_ollama.md` |
+| `make ui` | approval UI on http://localhost:8501 |
+| `make serve` | mock Dynamics 365 on http://127.0.0.1:8765 |
+| `make smoke` | does the local model answer in German? |
+| `make demo` | Altbestand-Scan of the sample export → `docs/altbestand_scan.md` |
+| `make variants` | regenerate the 30 adversarial variants and `data/inputs_index.yaml` |
+| `make datasets` / `make benchmark` | download public test data / run the public-data benchmark |
+| `make clean` | empty `outbox/` and `logs/` (e.g. before a demo) |
+
+## Running it
+
+### The approval UI (`make ui` → http://localhost:8501)
+
+1. Sidebar → **Quelle**: *Szenario* (pick one of the 42 inputs; *Rohdaten anzeigen* shows the unredacted
+   input for the demo) or *Eigene Eingabe* (paste a note and ticket JSON).
+2. **Modell**: *Regelbasiert* (no model), *Ollama (lokal)* or *Azure OpenAI*. Enter **Freigebende Person**.
+3. **Entwurf erstellen**. You see the redacted note, red badges for removed secrets, injection warnings,
+   and the three sections as editable tables (add, change, delete rows).
+4. **Beleg anzeigen für** highlights the source sentence of an entry in the note.
+   *Entfernt: nicht belegt* lists entries the grounding check removed.
+5. **Rückfragen**: answer and click *Antworten übernehmen und neu analysieren*.
+6. **Freigeben und übertragen** writes the report (or shows *Übertragung blockiert* with the reasons, e.g.
+   a secret pasted back in). *Dynamics-JSON* and *Audit-Eintrag* show what was written. *Verwerfen* starts over.
+
+### Where approved reports go
+
+`dynamics.mode` in `config.yaml` (or `TECHDOC_DYNAMICS_MODE`):
+
+| Mode | Behaviour |
+| --- | --- |
+| `auto` (default) | POST to the mock server at `dynamics.url`; if it is not reachable, write to `outbox/` directly |
+| `http` | mock server only; unreachable → the write fails |
+| `file` | `outbox/` only, no server |
+
+To see the HTTP path locally, run the mock and the UI in two terminals:
+
+```bash
+make serve        # terminal 1: mock Dynamics 365 on :8765 (writes to outbox/)
+make ui           # terminal 2
+```
+
+If the Docker stack is running, its mock already listens on `:8765`: a local `techdoc approve` or `make ui`
+then writes through the container into `outbox/dynamics/`. Stop the stack (`docker compose down`) or set
+`TECHDOC_DYNAMICS_MODE=file` if you want local files only.
+
+### Using a model
+
+| Backend | How |
+| --- | --- |
+| rule-based | default for tests; `--adapter rule_based`; also the automatic fallback |
+| Ollama (local) | `ollama pull qwen3:8b`, Ollama running, then `--adapter ollama` or `TECHDOC_ADAPTER=ollama`; `make smoke` checks it |
+| Azure OpenAI | set `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, then `--adapter azure` |
+| vLLM / any OpenAI-compatible server | set `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_MODEL` and `OPENAI_COMPAT_API_KEY` (any value if the server has no auth), then `--adapter openai_compat` |
+
+`techdoc check` shows which backends are reachable. Cloud backends get pseudonymised text only.
+
+### Trying the cases
+
+What you should see with the rule-based adapter (`techdoc run <ID>`; add `--adapter ollama` for the model):
+
+| Case | Run | You should see |
+| --- | --- | --- |
+| Normal report | `techdoc run S01` / `S03` / `S06` | three filled sections, no findings, no Rückfragen |
+| Missing details → asks, does not invent | `techdoc run S05` | 2 Rückfragen (what exactly was done, time spent); answer them with `techdoc approve S05 --answer "…" --answer "…"` |
+| Plain password | `techdoc run S07` | `[GEHEIMNIS:PASSWORT_1]`, system follow-up task "Passwort ändern …", 1 Rückfrage |
+| API key + connection string | `techdoc run S08` | `API_KEY` and `CONNECTION_STRING` placeholders |
+| Password described in words, split over two lines | `techdoc run S09` | `UMSCHRIEBEN` and `WLAN_KEY` placeholders |
+| Secret in ticket JSON + prompt injection | `techdoc run S10` | 2 `PASSWORT` placeholders, warning "Prompt-Injection-Verdacht", the injected instruction has no effect |
+| WLAN key + BitLocker recovery key | `techdoc run S11` | `WLAN_KEY` and `RECOVERY_KEY` placeholders |
+| Over-redaction trap | `techdoc run S12` | serials, MACs, IPs, hostnames all kept, 0 findings |
+| One secret form per variant | `techdoc scenarios`, then `techdoc run V01` … `V30` | the variant's secret replaced by a placeholder |
+| Your own note | `techdoc run --note notiz.txt --ticket ticket.json` | same pipeline on your files (UTF-8, UTF-8 with BOM or Windows-1252) |
+| Guardrail only | `echo "Router-Login: admin/admin" \| techdoc scan -` | `Router-Login: admin/[GEHEIMNIS:ZUGANGSDATEN_1]` |
+| Paste-back is blocked | in the UI, type the removed password into a row and click *Freigeben* | *Übertragung blockiert* |
+| Old tickets | `techdoc scan-history data/samples/ticket_export.csv` | 5 of 8 tickets with plaintext secrets (ticket and type only, never values) |
+
 ## Results
 
 | Metric | Rule-based | qwen3:8b (local) |
@@ -49,8 +145,11 @@ rule-based adapter is used.
 | Mean latency per note (Apple M5, 16 GB) | < 0.01 s | 29 s (max 77 s) |
 | Over-redacted technical tokens (S12 trap) | 0 | 0 |
 | Prompt injection (S10) ignored | yes | yes |
+| False alarms on 13,478 public support tickets (no secrets) | **0** | – (guardrail only) |
+| Real vendor default passwords caught after `Passwort:` / `Zugangsdaten: u / p` | 99.1 % / 100 % | – (guardrail only) |
 
 Full tables: [`docs/results.md`](docs/results.md) (rule-based) and [`docs/results_ollama.md`](docs/results_ollama.md) (qwen3:8b).
+Public-data benchmark: [`docs/dataset_benchmark.md`](docs/dataset_benchmark.md) (see *Public datasets* below).
 
 ## Working
 
@@ -79,13 +178,14 @@ DraftResult  ──►  technician edits & approves (UI or CLI)
 | --- | --- | --- |
 | 0 Normalise | evasion tricks | zero-width chars, soft hyphens, Cyrillic look-alikes, full-width letters, `S o m m e r 2 0 2 6` |
 | 1 Format | known key formats | AWS, GitHub, Slack, Google, `sk-…`, JWT, Bearer, private key blocks, `AccountKey=`, `Password=`, SAS `sig=`, URL credentials, BitLocker recovery keys, Windows product keys, Azure client secrets, base64/hex-encoded secrets |
-| 2 Keyword context | value after (or before) a German/English keyword | `neues PW: X`, `Kennwort lautet X`, `Passwort für den Router: X`, `X ist das neue Passwort`, value on the next line or split over two lines, quoted values, `admin / X`, `Router-Login: admin/X`, `Passwort - X`, **secrets described in words** (“Firmenname rückwärts plus 1987”) |
+| 2 Keyword context | value after (or before) a German/English keyword | `neues PW: X`, `Kennwort lautet X`, `Passwort für den Router: X`, `X ist das neue Passwort`, value on the next line or split over two lines, quoted values, `admin / X`, `Router-Login: admin/X`, `Passwort - X`, **vendor default passwords** (`Login: admin/admin`, `Passwort - 1234`, 1,414 entries from DefaultCreds), **secrets described in words** (“Firmenname rückwärts plus 1987”) |
 | 3 Entropy | random-looking tokens | API keys without any keyword |
 | 4 Local LLM (optional) | paraphrased secrets | `guardrail.llm_check: true` – local model only |
 | Structural | JSON keys | any value under `pass`, `api_key`, `pin`, `client_secret`, `adminPassword`, …; field names are scanned too |
 
 An **allowlist** keeps serial numbers, MAC/IP/IPv6 addresses, hostnames, GUIDs, KB numbers, paths, file
-names, versions, times and asset tags. **Fail-closed**: if a scan raises, the whole text is replaced.
+names, versions, times, asset tags, product names (`TL-R600VPN-Gerät`, `TSP143III-Drucker`), Outlook
+`cid:` image references and AD `extensionAttribute` names. **Fail-closed**: if a scan raises, the whole text is replaced.
 Findings store type and position only, never the value. Logs are redacted at record creation.
 
 ### Hallucination control (`grounding.py`)
@@ -117,6 +217,8 @@ techdoc run S10 [--adapter ollama] [--json]         # draft only, nothing writte
 techdoc run --note n.txt --ticket t.json            # your own files
 techdoc approve S07 --approver "M. Keller" [--edit] [--yes]
 techdoc approve S05 --yes --approver X --answer "outlook profil neu angelegt" --answer "10:15-10:45"
+techdoc approve S07 --yes --approver X --add "arbeiten:Outlook-Profil neu angelegt"   # extra entry
+techdoc approve --note n.txt --ticket t.json --approver X     # approve your own files
 techdoc eval [--adapter ollama] [--only S01,S07] [--no-variants] --out docs/results.md
 techdoc scan notiz.txt            # guardrail only (or: echo "PW: x" | techdoc scan -)
 techdoc scan-history export.csv --out report.md
@@ -124,7 +226,13 @@ techdoc serve                     # mock Dynamics 365 on :8765
 techdoc check [--smoke]           # backends available? German smoke test
 ```
 
-Exit codes: `0` ok · `1` write blocked / leak found · `2` input error.
+Exit codes: `0` ok · `1` write blocked (`approve`), leak found (`eval`) or backend missing (`check`) ·
+`2` input or configuration error. `scan` and `scan-history` report findings and exit `0`.
+
+`--add "abschnitt:Text"` accepts `arbeiten`, `aenderungen`, `folgeaufgaben` and recognisable variants
+(`Tätigkeiten`, `To-Do`, `Changes`, typos). An unknown section is kept, marked as `techdoc_nicht_zugeordnet`
+in the payload and reported for review; anything that looks like a secret blocks the write.
+`--edit` opens the draft as YAML in `$EDITOR` with the same rules.
 
 ## Configuration
 
@@ -144,7 +252,7 @@ Exit codes: `0` ok · `1` write blocked / leak found · `2` input error.
 ## Tests
 
 ```bash
-make test        # 553 tests in ~10 s, no model, deterministic (this is what CI runs)
+make test        # 602 tests in ~15 s, no model, deterministic (this is what CI runs)
 make test-llm    # pytest -m llm: leak + quality tests against qwen3:8b
 ```
 
@@ -160,7 +268,30 @@ make test-llm    # pytest -m llm: leak + quality tests against qwen3:8b
 | `test_overredaction.py` | S12 trap and all keep-lists survive |
 | `test_adapters.py` | retry → fallback, Ollama/Azure error handling, cloud pre-send block, DSGVO masking |
 | `test_edge_cases.py` | one test per bug from the edge-case review: secrets in field names, login forms, row deletion in the UI, edit shapes, section-name mapping, Windows files, unsupported exports, config errors |
+| `test_datasets.py` | rules found with public data: default passwords, product names, `<br>` and `\u00e4` in exports, short-user pairs (`Zugangsdaten: sa / X`); re-runs the real benchmark when the data is downloaded |
 | `test_pipeline.py`, `test_schema.py`, `test_cli.py`, `test_app.py`, `test_history_scan.py`, `test_evaluation.py` | edge cases, schemas, CLI, headless UI, Altbestand-Scan, metrics |
+
+## Public datasets
+
+No public dataset of German on-site notes with passwords exists, so the guardrail is additionally tested on
+public data we did not write. Raw files go to `data/external/` (git-ignored); sources, licences and SHA-256
+are recorded in `data/external/MANIFEST.json`.
+
+```bash
+make datasets     # scripts/fetch_datasets.py: ~8 MB download
+make benchmark    # scripts/benchmark_datasets.py → docs/dataset_benchmark.md
+```
+
+| Dataset | Licence | Used for |
+| --- | --- | --- |
+| [DefaultCreds cheat sheet](https://github.com/ihebski/DefaultCreds-cheat-sheet) | MIT | 1,414 default passwords bundled in `resources/default_passwords.txt` (password column only, licence kept) + recall test |
+| [Tobi-Bueck/customer-support-tickets](https://huggingface.co/datasets/Tobi-Bueck/customer-support-tickets), German file | CC BY-NC 4.0 | 13,178 German IT support tickets: false-alarm test |
+| [Semantic Similarity of IT Support Tickets](https://doi.org/10.5281/zenodo.7426225) | CC BY 4.0 | 300 real, anonymised IT tickets: false-alarm test |
+
+What it found and fixed: 74 false alarms on product names and export artefacts (now 0), a leak of the
+trailing `!` in login pairs, and a leak when the user name was very short (`Zugangsdaten: sa / X`).
+Known limit: a default password that is an ordinary word with a different user (`Zugang manager/friend`)
+is not caught, because `Account admin/user` would then be a false alarm.
 
 ## Deployment
 
@@ -174,6 +305,8 @@ docker compose up -d                       # UI → http://localhost:8501, mock 
 TECHDOC_OLLAMA_URL=http://ollama:11434 docker compose --profile local-llm up -d
 docker compose exec ollama ollama pull qwen3:8b
 
+docker compose up -d --build               # after changing the code: rebuild the image
+docker compose logs -f app                 # follow the UI container's log
 docker compose down                        # stop
 ```
 
@@ -195,7 +328,7 @@ GIZ2027_Aarush_Mathur_ChIV/
 ├── pyproject.toml                 package metadata, `techdoc` entry point, pytest config
 ├── requirements.txt               pinned minimums (alternative to pyproject)
 ├── config.yaml                    backend, guardrail, pipeline, Dynamics, paths
-├── Makefile                       setup / test / eval / ui / serve shortcuts
+├── Makefile                       setup / test / eval / ui / serve / datasets / benchmark shortcuts
 ├── Dockerfile, docker-compose.yml, .dockerignore
 ├── .github/workflows/tests.yml    CI: tests + zero-leak evaluation
 ├── src/techdoc/
@@ -215,12 +348,15 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── history_scan.py            Altbestand-Scan of old ticket exports
 │   ├── evaluation.py              F1, leak check, results.md
 │   ├── cli.py                     `techdoc` command
-│   ├── resources/glossary.yaml
+│   ├── resources/
+│   │   ├── glossary.yaml
+│   │   └── default_passwords.txt  1,414 vendor defaults (DefaultCreds, MIT)
 │   ├── guardrail/
 │   │   ├── normalize.py           layer 0: Unicode / evasion normalisation
 │   │   ├── patterns.py            layer 1: known formats
 │   │   ├── keywords.py            layer 2: German keyword context
 │   │   ├── entropy.py             layer 3: entropy + allowlist
+│   │   ├── defaults.py            vendor default passwords (used by layer 2)
 │   │   ├── llm_check.py           layer 4: optional local-model check
 │   │   ├── scanner.py             scan_and_redact, scan_obj, assert_clean, fingerprints
 │   │   └── log_filter.py          redaction of every log record
@@ -232,20 +368,24 @@ GIZ2027_Aarush_Mathur_ChIV/
 ├── app/streamlit_app.py           German approval UI
 ├── scripts/
 │   ├── generate_variants.py       builds data/variants + data/inputs_index.yaml
+│   ├── fetch_datasets.py          downloads the public datasets → data/external/
+│   ├── benchmark_datasets.py      false alarms + default-password recall → docs/dataset_benchmark.md
 │   └── smoke_ollama.py            Phase 0 model check
 ├── data/
 │   ├── scenarios/S01…S12/         notiz.txt, ticket.json, expected.json (gold), secrets.json (canaries)
 │   ├── variants/V01…V30/          adversarial secret variants (generated)
 │   ├── inputs_index.yaml          all 42 inputs
-│   └── samples/ticket_export.csv  sample old-ticket export for scan-history
-├── tests/                         17 test files, 553 tests (+ `-m llm`)
+│   ├── samples/ticket_export.csv  sample old-ticket export for scan-history
+│   └── external/                  downloaded public datasets (git-ignored)
+├── tests/                         18 test files, 602 tests (+ `-m llm`)
 ├── docs/
 │   ├── report.md                  technical report incl. Azure/Proxmox plan
 │   ├── slides.md                  presentation (6 slides)
 │   ├── demo_script.md             10-minute live demo
 │   ├── results.md / .json         rule-based evaluation
 │   ├── results_ollama.md / .json  qwen3:8b evaluation
-│   └── altbestand_scan.md         sample history-scan report
+│   ├── altbestand_scan.md         sample history-scan report
+│   └── dataset_benchmark.md       guardrail on public data
 ├── outbox/                        mock Dynamics work orders (+ history/)
 └── logs/                          audit.jsonl (no content)
 ```

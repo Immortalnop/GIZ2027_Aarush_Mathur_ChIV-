@@ -7,3 +7,4 @@ outbox/*
 logs/*
 docs
 tests
+data/external/

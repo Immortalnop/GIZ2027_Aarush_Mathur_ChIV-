@@ -32,6 +32,8 @@ _ALLOW = [re.compile(p, re.IGNORECASE) for p in (
     r"^(?:cve|ms)-\d{2,4}-\d{2,6}$",
     r"^[a-z]{1,6}-\d{3,}(?:-\d+)*$",                                                 # ticket / asset ids
     r"^\+?[\d][\d\s/\-()]{6,}$",                                                     # phone numbers
+    r"^cid:[\w.\-]+@[0-9a-f]{8}\.[0-9a-f]{8}$",                                         # Outlook inline image
+    r"^exten[st]ionattribute\d{1,2}$",                                              # AD extensionAttribute1-15
 )]
 
 _SERIAL_CONTEXT = re.compile(
@@ -69,15 +71,39 @@ def _transitions(s: str) -> int:
     return sum(1 for a, b in zip(s, s[1:]) if cls(a) != cls(b))
 
 
+# Nouns that turn a model number into a product name: "TL-R600VPN-Gerät", "TSP143III-Drucker",
+# "Elevate360-Plattform", "FlightRadar24-System". Matched inside the word ("Reservierungssystem").
+_DEVICE_NOUN = re.compile(
+    r"(?i)plattform|ger[äa]e?t|drucker|system|router|switch|server|anwendung|dienst|modul|portal|software|"
+    r"firmware|client|controller|kamera|scanner|laptop|notebook|monitor|bildschirm|telefon|firewall|"
+    r"speicher|appliance|ausfall|treiber|serie|modell|material|netzwerk|verbindung|konsole|adapter|akku|"
+    r"kabel|dockingstation|station|plugin|ger[äa]te"
+)
+_RUNS = re.compile(r"[A-Za-z]+|\d+")
+
+
+def _model_like(p: str) -> bool:
+    """A model or product name: letters and digits in at most three runs ("R600VPN", "Elevate360")."""
+    return p.isalnum() and p.isascii() and len(p) <= 16 and len(_RUNS.findall(p)) <= 3
+
+
 def _structured(core: str) -> bool:
-    """True if every segment is a word, a number, or a short model-number-like piece."""
+    """True if every segment is a word, a number, or a short model-number-like piece.
+
+    A longer model piece ("R600VPN", "Elevate360") is accepted only next to a device or
+    system noun, so a random token such as "k9Xm2Pq7Lr-Gerät" (many letter/digit runs)
+    still counts as random.
+    """
     parts = [p for p in _SPLIT.split(core) if p]
     if len(parts) < 2:
         return False
+    noun = any(p.isalpha() and len(p) >= 4 and _DEVICE_NOUN.search(p) for p in parts)
     for p in parts:
         if p.isalpha() or p.isdigit():
             continue
         if len(p) <= 6 and p.isalnum():
+            continue
+        if noun and _model_like(p):
             continue
         return False
     return True

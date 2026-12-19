@@ -1,7 +1,7 @@
 PY ?= .venv/bin/python
 TECHDOC ?= .venv/bin/techdoc
 
-.PHONY: setup test test-llm eval eval-llm ui serve variants smoke demo clean
+.PHONY: setup test test-llm eval eval-llm ui serve variants smoke demo datasets benchmark clean
 
 setup:            ## create venv and install (uses uv if present, else venv+pip)
 	@command -v uv >/dev/null && uv venv --python 3.12 .venv && uv pip install --python $(PY) -e ".[dev,azure]" \
@@ -33,6 +33,12 @@ smoke:            ## Phase 0 check: Ollama answers in German
 
 demo:             ## scan an old-ticket export (Altbestand-Scan)
 	$(TECHDOC) scan-history data/samples/ticket_export.csv --out docs/altbestand_scan.md
+
+datasets:         ## download public test data into data/external/ (git-ignored, ~8 MB)
+	$(PY) scripts/fetch_datasets.py
+
+benchmark:        ## false alarms + default-password recall on public data -> docs/dataset_benchmark.md
+	$(PY) scripts/benchmark_datasets.py
 
 clean:
 	rm -rf outbox/*.json outbox/history logs/*.jsonl logs/*.log .pytest_cache .hypothesis

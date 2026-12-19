@@ -31,7 +31,7 @@ techdoc = "techdoc.cli:app"
 where = ["src"]
 
 [tool.setuptools.package-data]
-techdoc = ["resources/*.yaml"]
+techdoc = ["resources/*.yaml", "resources/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -50,8 +50,10 @@ Plus: automatic “rotate this credential” follow-up tasks · fail-closed · l
 | Over-redaction (S12 trap) | 0 | 0 |
 | Rückfragen as expected | 12 / 12 | 12 / 12 |
 | F1, normal scenarios | 0.79 | 0.85 |
+| False alarms on 13,478 public tickets | 0 | – |
 
-- 553 automated tests in 10 s · hallucination “Toner ersetzt” caught and pinned as a test
+- Tested on public data too: 0 false alarms on 13,478 support tickets, 99–100 % of 1,527 real vendor default passwords caught after a keyword
+- 602 automated tests in 15 s · hallucination “Toner ersetzt” caught and pinned as a test
 - Prompt injection in the ticket (S10) has no effect
 
 ---

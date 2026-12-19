@@ -5,7 +5,8 @@ It closes the usual evasion tricks before any detector looks at the text:
 - zero-width characters and soft hyphens removed
 - Cyrillic / Greek look-alike letters mapped to Latin
 - letter-spaced words joined ("S o m m e r 2 0 2 6" -> "Sommer2026")
-- line endings unified to "\\n"
+- line endings unified to "\\n"; HTML line breaks (<br>, <br/>) become "\\n"
+- escaped Latin-1 letters left over from JSON/e-mail exports ("unerl\\u00e4sslich") decoded
 
 The *normalised* text is what the rest of the pipeline works with, so the
 positions reported by the scanner always refer to it.
@@ -34,6 +35,12 @@ _HOMOGLYPHS = str.maketrans({
 _LETTER_SPACED = re.compile(r"(?<!\S)((?:\S )(?:\S ){3,}\S)(?!\S)")
 
 
+_BR = re.compile(r"<br\s*/?>", re.IGNORECASE)
+# only \u00c0-\u00ff (À-ÿ incl. ä ö ü ß): wide enough for German text, too narrow to turn a
+# Windows path like C:\users\u1234 into something else
+_LATIN1_ESCAPE = re.compile(r"\\u00([c-fC-F][0-9a-fA-F])")
+
+
 def _join_spaced(m: re.Match) -> str:
     return m.group(1).replace(" ", "")
 
@@ -44,6 +51,8 @@ def normalize(text: str) -> str:
     if not isinstance(text, str):
         text = str(text)
     t = text.replace("\r\n", "\n").replace("\r", "\n")
+    t = _BR.sub("\n", t)
+    t = _LATIN1_ESCAPE.sub(lambda m: chr(int(m.group(1), 16)), t)
     t = unicodedata.normalize("NFKC", t)
     t = t.translate(_INVISIBLE)
     t = t.translate(_HOMOGLYPHS)
