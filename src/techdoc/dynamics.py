@@ -54,7 +54,8 @@ def summary_text(b: Bericht) -> str:
 
 
 def build_payload(b: Bericht, *, approver: str, adapter: str, redaction_count: int, edit_rate: float,
-                  approved_at: str | None = None) -> dict[str, Any]:
+                  approved_at: str | None = None,
+                  nicht_zugeordnet: list[dict[str, str]] | None = None) -> dict[str, Any]:
     approved_at = approved_at or datetime.now(timezone.utc).isoformat(timespec="seconds")
     wid = workorder_id(b.ticket_id)
     return {
@@ -81,6 +82,9 @@ def build_payload(b: Bericht, *, approver: str, adapter: str, redaction_count: i
             "edit_rate": round(edit_rate, 3),
             "schema": "modelled after msdyn_workorder (mock)",
         },
+        # lines under a section name the system could not identify: kept and flagged for review.
+        # Top level (not in techdoc_meta) so a change here counts as a content change.
+        "techdoc_nicht_zugeordnet": list(nicht_zugeordnet or []),
     }
 
 

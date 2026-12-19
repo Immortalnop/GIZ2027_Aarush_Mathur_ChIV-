@@ -63,7 +63,8 @@ def test_audit_line_has_no_content(cfg, tmp_path):
     line = (tmp_path / "logs" / "audit.jsonl").read_text(encoding="utf-8")
     entry = json.loads(line)
     assert set(entry) == {"ts", "ticket_id", "approver", "adapter", "target", "status", "payload_sha256",
-                          "secrets_redacted", "secret_types", "removed_unsupported", "edit_rate"}
+                          "secrets_redacted", "secret_types", "removed_unsupported", "edit_rate",
+                          "unassigned_entries"}
     for e in d.bericht.arbeiten:
         assert e.text not in line
     assert "Lindner#Empfang2026!" not in line

@@ -10,3 +10,6 @@ logs/*
 !logs/.gitkeep
 .env
 .DS_Store
+
+# Private study guide (never committed)
+/PROJECT_GUIDE.md

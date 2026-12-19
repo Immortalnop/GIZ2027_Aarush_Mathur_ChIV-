@@ -12,7 +12,8 @@ import pandas as pd
 import streamlit as st
 
 from techdoc.adapters import get_adapter
-from techdoc.config import load_config
+from techdoc.config import ConfigError, load_config
+from techdoc.edits import rows_to_entries
 from techdoc.dynamics import WriteBlocked
 from techdoc.evaluation import load_cases
 from techdoc.models import SECTION_LABELS, SECTIONS, Bericht, DraftResult, Eintrag, Herkunft
@@ -39,8 +40,16 @@ def _state(key: str, default):
     return st.session_state[key]
 
 
+def _cfg() -> dict:
+    try:
+        return load_config()
+    except ConfigError as exc:
+        st.error(f"Konfiguration ungültig: {exc}")
+        st.stop()
+
+
 def _run(note: str, ticket_text: str, adapter_key: str, answers=None) -> None:
-    cfg = load_config()
+    cfg = _cfg()
     cfg["adapter"] = adapter_key
     try:
         ticket = json.loads(ticket_text)
@@ -77,22 +86,15 @@ def highlight(note: str, quellen: list[tuple[str, str]]) -> str:
 
 
 def _frame(items: list[Eintrag]) -> pd.DataFrame:
-    return pd.DataFrame([{"Eintrag": e.text, "Beleg": e.quelle, "Herkunft": e.herkunft.value} for e in items],
-                        columns=["Eintrag", "Beleg", "Herkunft"])
+    # "_id" is the entry's original position, hidden in the table. It keeps each row tied to its
+    # own source when the technician deletes or reorders rows.
+    return pd.DataFrame([{"_id": i, "Eintrag": e.text, "Beleg": e.quelle, "Herkunft": e.herkunft.value}
+                         for i, e in enumerate(items)],
+                        columns=["_id", "Eintrag", "Beleg", "Herkunft"])
 
 
 def _from_frame(df: pd.DataFrame, original: list[Eintrag]) -> list[Eintrag]:
-    out = []
-    for i, row in df.reset_index(drop=True).iterrows():
-        text = " ".join(str(row.get("Eintrag") or "").split())
-        if not text or text == "nan":
-            continue
-        orig = original[i] if i < len(original) else None
-        if orig is not None and orig.text == text:
-            out.append(orig)
-        else:
-            out.append(Eintrag(text=text, quelle=orig.quelle if orig else "", herkunft=Herkunft.TECHNIK))
-    return out
+    return rows_to_entries(df.to_dict("records"), original)
 
 
 # ------------------------------------------------------------------ sidebar
@@ -155,7 +157,8 @@ with right:
         st.markdown(f"**{SECTION_LABELS[sec]}**")
         df = st.data_editor(_frame(draft.bericht.section(sec)), key=f"ed_{sec}_{v}", num_rows="dynamic",
                             width="stretch", hide_index=True,
-                            column_config={"Eintrag": st.column_config.TextColumn("Eintrag", width="large"),
+                            column_config={"_id": None,
+                                           "Eintrag": st.column_config.TextColumn("Eintrag", width="large"),
                                            "Beleg": st.column_config.TextColumn("Beleg (aus der Notiz)", disabled=True),
                                            "Herkunft": st.column_config.TextColumn("Herkunft", disabled=True, width="small")})
         edited[sec] = _from_frame(df, draft.bericht.section(sec))
@@ -185,7 +188,7 @@ with right:
         final = Bericht(ticket_id=draft.bericht.ticket_id, kunde=draft.bericht.kunde, techniker=draft.bericht.techniker,
                         **{s: edited[s] + restored[s] for s in SECTIONS})
         try:
-            st.session_state.result = approve(draft, final, approver=approver or "", cfg=load_config())
+            st.session_state.result = approve(draft, final, approver=approver or "", cfg=_cfg())
             st.session_state.blocked = None
         except WriteBlocked as exc:
             st.session_state.blocked = exc.reasons
@@ -202,6 +205,8 @@ with right:
         st.success(f"Übertragen ({res.status}, Ziel: {res.ziel}) · Arbeitsauftrag {res.workorder_id} · "
                    f"Bearbeitungsquote {res.edit_rate:.0%}")
         st.caption(f"Datei: {res.pfad}")
+        for h in res.hinweise:
+            st.warning(h)
         with st.expander("Dynamics-JSON"):
             st.json(res.payload)
         with st.expander("Audit-Eintrag (ohne Inhalte)"):

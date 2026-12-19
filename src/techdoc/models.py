@@ -161,3 +161,4 @@ class ApprovalResult(BaseModel):
     payload: dict[str, Any]
     edit_rate: float
     audit: dict[str, Any]
+    hinweise: list[str] = Field(default_factory=list)   # e.g. section names mapped or not recognised

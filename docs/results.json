@@ -136,7 +136,7 @@
         "zeit"
       ],
       "written": true,
-      "latency_s": 0.0,
+      "latency_s": 0.001,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -388,7 +388,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -486,7 +486,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -682,7 +682,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -780,7 +780,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -831,7 +831,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     }

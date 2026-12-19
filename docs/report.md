@@ -53,7 +53,7 @@ Greek look-alike letters, full-width characters and letter-spaced words (`S o m 
 | Layer | Method | Examples caught |
 | --- | --- | --- |
 | 1 Format | Regex for ~25 known formats | AWS, GitHub, Slack, OpenAI-style keys, JWT, Bearer tokens, private keys, `AccountKey=`, SAS signatures, URL credentials, BitLocker recovery keys, Windows product keys, base64/hex-encoded secrets |
-| 2 Keyword context | German/English keyword plus value | `neues PW: X`, `Kennwort für den Router lautet X`, `X ist das neue Passwort`, value on the next line, `admin / X`, secrets described in words |
+| 2 Keyword context | German/English keyword plus value | `neues PW: X`, `Kennwort für den Router lautet X`, `X ist das neue Passwort`, value on the next line, `admin / X`, `Router-Login: admin/X`, `Passwort - X`, secrets described in words |
 | 3 Entropy | Shannon entropy plus character-class test, with an allowlist | API keys without any keyword |
 | 4 Local LLM (optional) | Yes/no question per suspicious sentence | Paraphrased secrets |
 | Structural | JSON key names | `pass`, `api_key`, `client_secret`, `pin`, … in any nesting depth |
@@ -139,7 +139,7 @@ encoded, homoglyphs. That is 42 inputs with secrets or traps.
 
 Full tables: `docs/results.md` and `docs/results_ollama.md`. The model's weakest section is *Änderungen* (F1 0.53): it often lists a change only under *Arbeiten*. Nothing is lost, because the technician sees both sections before approval, but this is the first thing to improve.
 
-**Automated tests:** 472 deterministic tests run in about 10 seconds without a model (CI). The leakage test
+**Automated tests:** 553 deterministic tests run in about 10 seconds without a model (CI). The leakage test
 runs all 42 inputs through three adapters: rule-based, an *echo* model that copies the whole input into its
 answer, and a *leaky* model that invents secrets. It checks every output channel. A Hypothesis fuzz test
 generates 1,200 keyword secrets, 300 JSON-field secrets and 300 sets of benign technical tokens with a fixed

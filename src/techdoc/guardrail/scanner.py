@@ -248,9 +248,23 @@ def scan_obj(obj: Any, ctx: RedactionContext | None = None, *, path: str = "tick
     ctx = ctx or RedactionContext()
     findings: list[Finding] = []
 
+    def clean_key(k: Any, p: str) -> Any:
+        # a field *name* can hold a secret too: {"WLAN Passwort Gast!Key#77": "siehe oben"}
+        if not isinstance(k, str) or not k.strip():
+            return k
+        ck, f = scan_and_redact(k, ctx, feld=f"{p}.<feldname>", **kw)
+        findings.extend(f)
+        return ck
+
     def walk(o: Any, p: str, secret_key: bool) -> Any:
         if isinstance(o, dict):
-            return {k: walk(v, f"{p}.{k}", is_secret_key(str(k))) for k, v in o.items()}
+            out: dict[Any, Any] = {}
+            for k, v in o.items():
+                ck = clean_key(k, p)
+                while ck in out:                      # two names redacted to the same placeholder
+                    ck = f"{ck}_"
+                out[ck] = walk(v, f"{p}.{ck}", is_secret_key(str(k)))
+            return out
         if isinstance(o, (list, tuple)):
             return [walk(v, f"{p}[{i}]", secret_key) for i, v in enumerate(o)]
         if secret_key and o not in (None, "", True, False) and not (isinstance(o, str) and PLACEHOLDER_RE.fullmatch(o.strip())):

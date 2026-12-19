@@ -25,6 +25,7 @@ from pydantic import ValidationError
 from . import grounding, questions
 from .adapters import BaseAdapter, get_adapter
 from .config import load_config, resolve_path
+from .edits import ParsedEdit, parse_edit
 from .dynamics import DynamicsClient, WriteBlocked, append_audit, build_payload
 from .extract import extract
 from .guardrail import RedactionContext, SecretLeakError, assert_clean, scan_and_redact, scan_obj
@@ -99,7 +100,7 @@ def run_pipeline(note: str | None, ticket: dict[str, Any] | Ticket, adapter: Bas
         ticket_raw: Any = ticket.model_dump()
     elif isinstance(ticket, str):
         try:
-            ticket_raw = json.loads(ticket)
+            ticket_raw = json.loads(ticket.lstrip("\ufeff"))
         except json.JSONDecodeError as exc:
             raise InputError(f"Ticket-JSON ungültig (Zeile {exc.lineno}, Spalte {exc.colno})") from None
     else:
@@ -199,23 +200,32 @@ def edit_rate(draft: Bericht, final: Bericht) -> float:
     return round(min(1.0, changed / total), 3) if total else 0.0
 
 
-def coerce_bericht(edited: Bericht | dict[str, Any] | None, draft: DraftResult) -> Bericht:
+def _coerce(edited: Bericht | dict[str, Any] | None, draft: DraftResult) -> ParsedEdit:
     if edited is None:
-        return draft.bericht.model_copy(deep=True)
-    if isinstance(edited, Bericht):
-        b = edited.model_copy(deep=True)
+        parsed = ParsedEdit(bericht=draft.bericht.model_copy(deep=True))
+    elif isinstance(edited, Bericht):
+        parsed = ParsedEdit(bericht=edited.model_copy(deep=True))
     else:
-        data = dict(edited)
-        for s in SECTIONS:
-            items = data.get(s) or []
-            data[s] = [({"text": i, "quelle": "", "herkunft": "technik"} if isinstance(i, str) else i) for i in items]
-        data.setdefault("ticket_id", draft.bericht.ticket_id)
-        b = Bericht.model_validate(data)
+        parsed = parse_edit(edited, draft.bericht)
+    b = parsed.bericht
     # ticket header is locked to the ticket
     b.ticket_id, b.kunde, b.techniker = draft.bericht.ticket_id, draft.bericht.kunde, draft.bericht.techniker
     for s in SECTIONS:
         setattr(b, s, [e for e in b.section(s) if e.text.strip()])
-    return b
+    return parsed
+
+
+def coerce_bericht(edited: Bericht | dict[str, Any] | None, draft: DraftResult) -> Bericht:
+    return _coerce(edited, draft).bericht
+
+
+def _secret_reason(text: str, ctx: RedactionContext | None, where: str, feld: str) -> str | None:
+    _, f = scan_and_redact(text, RedactionContext(), feld=feld)
+    if f:
+        return f"{where}: Geheimnis erkannt ({', '.join(sorted({x.typ for x in f}))})"
+    if ctx is not None and ctx.contains_known_secret(text):
+        return f"{where}: ein zuvor entferntes Geheimnis wurde wieder eingefügt"
+    return None
 
 
 def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, *, approver: str,
@@ -225,28 +235,36 @@ def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, 
     approver = (approver or "").strip()
     if not approver:
         raise WriteBlocked("Freigebende Person fehlt")
-    final = coerce_bericht(edited, draft)
-    if not any(final.section(s) for s in SECTIONS):
-        raise WriteBlocked("Bericht ist leer – mindestens einen Eintrag dokumentieren")
+    parsed = _coerce(edited, draft)
+    final = parsed.bericht
 
     ctx: RedactionContext | None = draft._ctx
-    reasons: list[str] = []
+    reasons: list[str] = list(parsed.fehler)
+    if not any(final.section(s) for s in SECTIONS):
+        reasons.insert(0, "Bericht ist leer – mindestens einen Eintrag dokumentieren")
+    for n, name in enumerate(parsed.namen, 1):
+        # never echo the name itself: it may be the secret
+        r = _secret_reason(name, ctx, f"Abschnittsname Nr. {n}", "abschnitt")
+        if r:
+            reasons.append(r)
     for s in SECTIONS:
         for i, e in enumerate(final.section(s), 1):
             for part in (e.text, e.quelle):
-                _, f = scan_and_redact(part, RedactionContext(), feld=s)
-                if f:
-                    reasons.append(f"{s} Eintrag {i}: Geheimnis erkannt ({', '.join(sorted({x.typ for x in f}))})")
+                r = _secret_reason(part, ctx, f"{s} Eintrag {i}", s)
+                if r:
+                    reasons.append(r)
                     break
-                if ctx is not None and ctx.contains_known_secret(part):
-                    reasons.append(f"{s} Eintrag {i}: ein zuvor entferntes Geheimnis wurde wieder eingefügt")
-                    break
+    for i, u in enumerate(parsed.nicht_zugeordnet, 1):
+        r = _secret_reason(u["text"], ctx, f"Nicht zugeordneter Eintrag {i}", "nicht_zugeordnet")
+        if r:
+            reasons.append(r)
     if reasons:
         raise WriteBlocked(reasons)
 
     rate = edit_rate(draft.bericht, final)
     payload = build_payload(final, approver=approver, adapter=draft.adapter,
-                            redaction_count=len({f.platzhalter for f in draft.findings}), edit_rate=rate)
+                            redaction_count=len({f.platzhalter for f in draft.findings}), edit_rate=rate,
+                            nicht_zugeordnet=parsed.nicht_zugeordnet)
     blob = json.dumps(payload, ensure_ascii=False)
     try:
         assert_clean(blob, ctx=ctx)
@@ -267,7 +285,9 @@ def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, 
         "secret_types": draft.secret_types,
         "removed_unsupported": len(draft.entfernt),
         "edit_rate": rate,
+        "unassigned_entries": len(parsed.nicht_zugeordnet),
     }
     append_audit(resolve_path(cfg, "audit_log"), audit)
     return ApprovalResult(status="unveraendert" if status == "unveraendert" else "geschrieben", workorder_id=wid,
-                          ziel=target, pfad=path, payload=payload, edit_rate=rate, audit=audit)
+                          ziel=target, pfad=path, payload=payload, edit_rate=rate, audit=audit,
+                          hinweise=parsed.hinweise)

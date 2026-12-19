@@ -17,7 +17,8 @@ _PROBLEM = re.compile(r"(?i)\b(?:störung|stoerung|fehler|defekt|geht\s+nicht|fu
                       r"ausgesperrt|gesperrt|keine\s+lesbaren)")
 _TIME = re.compile(r"(?i)(?<![\d.:])\d{1,2}:\d{2}(?![\d:])|(?<![\d.:])\d{1,2}\.\d{2}\s*(?:-|–|bis)\s*\d{1,2}\.\d{2}(?![\d.])|"
                    r"\b\d{1,2}(?:[.:]\d{2})?\s*uhr\b|\b\d+(?:[.,]\d+)?\s*(?:h|std\.?|stunden?|min\.?|minuten)\b|"
-                   r"\bganztägig|\bhalbtags")
+                   r"\bganztägig|\bhalbtags|"
+                   r"\bvon\s+\d{1,2}(?:[.:]\d{2})?\s*(?:uhr\s+)?bis\s+\d{1,2}(?:[.:]\d{2})?\b")
 _HW_SWAP = re.compile(r"(?i)\b(?:getauscht|ausgetauscht|ersetzt|eingebaut|gewechselt|in\s+betrieb\s+genommen)\b")
 _HW_WORD = re.compile(r"(?i)\b(?:gerät|laptop|notebook|pc|rechner|switch|drucker|router|server|festplatte|platte|ssd|"
                       r"hdd|firewall|access\s*point|monitor|netzteil|mainboard|akku|usv|nas|telefon|handy|tablet|"

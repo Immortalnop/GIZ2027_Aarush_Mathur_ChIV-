@@ -4,6 +4,7 @@ Exit codes: 0 ok, 1 write blocked / check failed, 2 input error.
 """
 from __future__ import annotations
 
+import csv
 import json
 import os
 import subprocess
@@ -19,11 +20,13 @@ from rich.panel import Panel
 from rich.table import Table
 
 from .adapters import ADAPTER_NAMES, get_adapter
-from .config import PROJECT_ROOT, load_config
+from .edits import map_section, parse_edit
+from .textio import read_text_any
+from .config import PROJECT_ROOT, ConfigError, load_config
 from .dynamics import WriteBlocked
 from .evaluation import find_case, load_cases, run_eval, summary, to_markdown
 from .guardrail import scan_and_redact
-from .history_scan import read_records, scan_records, write_report
+from .history_scan import UnsupportedFormat, read_records, scan_records, write_report
 from .models import SECTION_LABELS, SECTIONS, Bericht, DraftResult, Eintrag, Herkunft
 from .pipeline import InputError, approve as approve_draft, run_pipeline
 
@@ -32,6 +35,16 @@ console = Console()
 err_console = Console(stderr=True)
 
 
+
+@app.callback()
+def _check_config() -> None:
+    """Fail early with a readable message if config.yaml or an override is invalid."""
+    try:
+        load_config()
+    except ConfigError as exc:
+        err_console.print(f"[red]Konfiguration ungültig: {exc}[/red]")
+        raise typer.Exit(2) from None
+
 def _load_input(case: Optional[str], note: Optional[Path], ticket: Optional[Path]) -> tuple[str, dict]:
     if case:
         c = find_case(case)
@@ -39,7 +52,7 @@ def _load_input(case: Optional[str], note: Optional[Path], ticket: Optional[Path
     if not (note and ticket):
         raise typer.BadParameter("Szenario-ID (z. B. S07) oder --note und --ticket angeben")
     try:
-        return note.read_text(encoding="utf-8"), json.loads(ticket.read_text(encoding="utf-8"))
+        return read_text_any(note), json.loads(read_text_any(ticket))
     except json.JSONDecodeError as exc:
         console.print(f"[red]Ticket-JSON ungültig: Zeile {exc.lineno}, Spalte {exc.colno}[/red]")
         raise typer.Exit(2) from None
@@ -89,7 +102,8 @@ def print_draft(d: DraftResult) -> None:
         console.print(f"[yellow]Hinweis:[/] {w}")
 
 
-def _edit_in_editor(d: DraftResult) -> Bericht:
+def _edit_in_editor(d: DraftResult) -> dict:
+    """Open the draft as YAML in $EDITOR and return the edited mapping (section name -> lines)."""
     data = {SECTION_LABELS[s]: [e.text for e in d.bericht.section(s)] for s in SECTIONS}
     header = ("# Bericht bearbeiten: ein Eintrag pro Zeile. Speichern und schließen zum Übertragen.\n"
               "# Keine Passwörter oder Schlüssel eintragen – die Übertragung wird sonst blockiert.\n")
@@ -99,25 +113,26 @@ def _edit_in_editor(d: DraftResult) -> Bericht:
     try:
         editor = os.environ.get("EDITOR") or os.environ.get("VISUAL") or "nano"
         subprocess.call([*editor.split(), path])
-        edited = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+        try:
+            edited = yaml.safe_load(read_text_any(path))
+        except yaml.YAMLError as exc:
+            mark = getattr(exc, "problem_mark", None)
+            where = f" (Zeile {mark.line + 1})" if mark else ""
+            console.print(f"[red]Bearbeitung ist kein gültiges YAML{where}. Es wurde nichts geschrieben.[/red]")
+            raise typer.Exit(2) from None
     finally:
         Path(path).unlink(missing_ok=True)
-    return bericht_from_texts(d, {s: edited.get(SECTION_LABELS[s]) or [] for s in SECTIONS})
+    if edited is None:
+        return {}
+    if not isinstance(edited, dict):
+        console.print("[red]Bearbeitung muss Abschnitte mit Einträgen enthalten. Es wurde nichts geschrieben.[/red]")
+        raise typer.Exit(2)
+    return edited
 
 
-def bericht_from_texts(d: DraftResult, texts: dict[str, list[str]]) -> Bericht:
-    """Rebuild a report from edited lines, keeping source/origin of unchanged entries."""
-    b = d.bericht.model_copy(deep=True)
-    for s in SECTIONS:
-        old = {e.text: e for e in d.bericht.section(s)}
-        items = []
-        for t in texts.get(s, []):
-            t = " ".join(str(t).split())
-            if not t:
-                continue
-            items.append(old[t] if t in old else Eintrag(text=t, herkunft=Herkunft.TECHNIK))
-        setattr(b, s, items)
-    return b
+def bericht_from_texts(d: DraftResult, texts: dict) -> Bericht:
+    """Rebuild a report from edited lines (kept for scripts; approve() accepts the dict directly)."""
+    return parse_edit(texts, d.bericht).bericht
 
 
 @app.command()
@@ -164,14 +179,16 @@ def approve(case: Optional[str] = typer.Argument(None),
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(2) from None
     print_draft(d)
-    final = _edit_in_editor(d) if edit else d.bericht.model_copy(deep=True)
+    final: dict = (_edit_in_editor(d) if edit else
+                   {s: [e.model_dump(mode="json") for e in d.bericht.section(s)] for s in SECTIONS})
     for a in add:
-        sec, _, text = a.partition(":")
-        sec = sec.strip().lower().replace("ä", "ae")
-        if sec not in SECTIONS or not text.strip():
-            console.print(f"[red]--add ungültig: {a!r}[/red]")
+        sec, sep, text = a.partition(":")
+        if not sep or not sec.strip() or not text.strip():
+            console.print(f"[red]--add ungültig: erwartet 'abschnitt:Text', z. B. 'arbeiten:Kabel getauscht'[/red]")
             raise typer.Exit(2)
-        final.section(sec).append(Eintrag(text=text.strip(), herkunft=Herkunft.TECHNIK))
+        key = map_section(sec) or sec.strip()     # unknown names are kept and flagged by approve()
+        existing = final.get(key)
+        final[key] = ([] if existing is None else existing if isinstance(existing, list) else [existing]) + [text.strip()]
     if not yes and not typer.confirm("Freigeben und an Dynamics übertragen?", default=False):
         console.print("Verworfen. Es wurde nichts geschrieben.")
         raise typer.Exit(0)
@@ -182,6 +199,8 @@ def approve(case: Optional[str] = typer.Argument(None),
         raise typer.Exit(1) from None
     console.print(Panel(f"Status: {res.status} · Ziel: {res.ziel}\nArbeitsauftrag: {res.workorder_id}\nDatei: {res.pfad}\n"
                         f"Bearbeitungsquote: {res.edit_rate:.0%}", title="Übertragen", style="green"))
+    for h in res.hinweise:
+        console.print(f"[yellow]Hinweis:[/] {h}")
 
 
 @app.command("eval")
@@ -212,7 +231,11 @@ def eval_cmd(adapter: Optional[str] = typer.Option(None, "--adapter", "-a"),
 @app.command()
 def scan(path: str = typer.Argument("-", help="Datei oder '-' für stdin")) -> None:
     """Nur den Geheimnisfilter auf einen Text anwenden."""
-    text = sys.stdin.read() if path == "-" else Path(path).read_text(encoding="utf-8")
+    try:
+        text = sys.stdin.read() if path == "-" else read_text_any(path)
+    except OSError as exc:
+        console.print(f"[red]Datei nicht lesbar: {exc.filename}[/red]")
+        raise typer.Exit(2) from None
     clean, findings = scan_and_redact(text)
     typer.echo(clean)
     for f in findings:
@@ -225,8 +248,14 @@ def scan_history(export: Path = typer.Argument(..., help="CSV/JSON/JSONL-Export 
     """Altbestand nach Klartext-Geheimnissen durchsuchen (nur Typen, nie Werte)."""
     try:
         records = read_records(export)
-    except (OSError, json.JSONDecodeError) as exc:
-        console.print(f"[red]Export nicht lesbar: {exc}[/red]")
+    except UnsupportedFormat as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2) from None
+    except OSError as exc:
+        console.print(f"[red]Export nicht lesbar: {exc.filename}[/red]")
+        raise typer.Exit(2) from None
+    except (json.JSONDecodeError, UnicodeError, csv.Error) as exc:
+        console.print(f"[red]Export nicht lesbar: {type(exc).__name__}[/red]")
         raise typer.Exit(2) from None
     hits, s = scan_records(records)
     console.print(f"Tickets: {s['tickets_gesamt']} · mit Geheimnis: {s['tickets_mit_geheimnis']} · Funde: {s['funde']}")

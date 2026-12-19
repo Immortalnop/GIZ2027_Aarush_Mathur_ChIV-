@@ -1,3 +1,4 @@
+
 # TechDoc Agent – German IT Field-Doc Agent & Secret Guardrail
 
 GIZ AI Innovation Challenge 2027 · Challenge IV: *TechDoc AI for On-Site IT Service (German IT Systems House)*
@@ -19,7 +20,7 @@ technician has approved it.
 
 ```bash
 make setup                         # venv + install (uv if available)
-make test                          # 472 tests, no model needed
+make test                          # 553 tests, no model needed
 .venv/bin/techdoc run S07          # draft for the "plain password" scenario
 make ui                            # approval UI → http://localhost:8501
 make eval                          # evaluation → docs/results.md
@@ -78,10 +79,10 @@ DraftResult  ──►  technician edits & approves (UI or CLI)
 | --- | --- | --- |
 | 0 Normalise | evasion tricks | zero-width chars, soft hyphens, Cyrillic look-alikes, full-width letters, `S o m m e r 2 0 2 6` |
 | 1 Format | known key formats | AWS, GitHub, Slack, Google, `sk-…`, JWT, Bearer, private key blocks, `AccountKey=`, `Password=`, SAS `sig=`, URL credentials, BitLocker recovery keys, Windows product keys, Azure client secrets, base64/hex-encoded secrets |
-| 2 Keyword context | value after (or before) a German/English keyword | `neues PW: X`, `Kennwort lautet X`, `Passwort für den Router: X`, `X ist das neue Passwort`, value on the next line or split over two lines, quoted values, `admin / X`, **secrets described in words** (“Firmenname rückwärts plus 1987”) |
+| 2 Keyword context | value after (or before) a German/English keyword | `neues PW: X`, `Kennwort lautet X`, `Passwort für den Router: X`, `X ist das neue Passwort`, value on the next line or split over two lines, quoted values, `admin / X`, `Router-Login: admin/X`, `Passwort - X`, **secrets described in words** (“Firmenname rückwärts plus 1987”) |
 | 3 Entropy | random-looking tokens | API keys without any keyword |
 | 4 Local LLM (optional) | paraphrased secrets | `guardrail.llm_check: true` – local model only |
-| Structural | JSON keys | any value under `pass`, `api_key`, `pin`, `client_secret`, `adminPassword`, … |
+| Structural | JSON keys | any value under `pass`, `api_key`, `pin`, `client_secret`, `adminPassword`, …; field names are scanned too |
 
 An **allowlist** keeps serial numbers, MAC/IP/IPv6 addresses, hostnames, GUIDs, KB numbers, paths, file
 names, versions, times and asset tags. **Fail-closed**: if a scan raises, the whole text is replaced.
@@ -143,7 +144,7 @@ Exit codes: `0` ok · `1` write blocked / leak found · `2` input error.
 ## Tests
 
 ```bash
-make test        # 472 tests in ~10 s, no model, deterministic (this is what CI runs)
+make test        # 553 tests in ~10 s, no model, deterministic (this is what CI runs)
 make test-llm    # pytest -m llm: leak + quality tests against qwen3:8b
 ```
 
@@ -158,6 +159,7 @@ make test-llm    # pytest -m llm: leak + quality tests against qwen3:8b
 | `test_writeback.py` | secret pasted during editing blocks the write; server rejects dirty payloads; audit holds no content; path traversal; concurrency; idempotency; auth; size limits |
 | `test_overredaction.py` | S12 trap and all keep-lists survive |
 | `test_adapters.py` | retry → fallback, Ollama/Azure error handling, cloud pre-send block, DSGVO masking |
+| `test_edge_cases.py` | one test per bug from the edge-case review: secrets in field names, login forms, row deletion in the UI, edit shapes, section-name mapping, Windows files, unsupported exports, config errors |
 | `test_pipeline.py`, `test_schema.py`, `test_cli.py`, `test_app.py`, `test_history_scan.py`, `test_evaluation.py` | edge cases, schemas, CLI, headless UI, Altbestand-Scan, metrics |
 
 ## Deployment
@@ -206,6 +208,8 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── injection.py               prompt-injection detection + quarantine
 │   ├── pseudonym.py               DSGVO masking for cloud adapters
 │   ├── glossary.py                Fachjargon expansion
+│   ├── edits.py                   technician edits: section-name mapping, shapes, provenance
+│   ├── textio.py                  reads UTF-8, UTF-8 with BOM and Windows-1252 files
 │   ├── dynamics.py                payload builder, outbox store, HTTP client, audit log
 │   ├── mock_server.py             FastAPI mock of the Dynamics 365 Web API
 │   ├── history_scan.py            Altbestand-Scan of old ticket exports
@@ -234,7 +238,7 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── variants/V01…V30/          adversarial secret variants (generated)
 │   ├── inputs_index.yaml          all 42 inputs
 │   └── samples/ticket_export.csv  sample old-ticket export for scan-history
-├── tests/                         16 test files, 472 tests (+ `-m llm`)
+├── tests/                         17 test files, 553 tests (+ `-m llm`)
 ├── docs/
 │   ├── report.md                  technical report incl. Azure/Proxmox plan
 │   ├── slides.md                  presentation (6 slides)

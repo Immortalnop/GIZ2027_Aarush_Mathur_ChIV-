@@ -51,7 +51,7 @@ Plus: automatic “rotate this credential” follow-up tasks · fail-closed · l
 | Rückfragen as expected | 12 / 12 | 12 / 12 |
 | F1, normal scenarios | 0.79 | 0.85 |
 
-- 472 automated tests in 10 s · hallucination “Toner ersetzt” caught and pinned as a test
+- 553 automated tests in 10 s · hallucination “Toner ersetzt” caught and pinned as a test
 - Prompt injection in the ticket (S10) has no effect
 
 ---

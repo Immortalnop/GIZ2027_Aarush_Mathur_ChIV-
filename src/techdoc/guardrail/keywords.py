@@ -60,6 +60,17 @@ def _context(text: str, start: int) -> str:
 
 
 _SEP = re.compile(rf"^(?:[ \t]+[{_W}0-9.\-/()]+){{0,3}}?[ \t]*(?::|=|->|=>|→)[ \t]*(?:\n[ \t]*)?")
+# "Passwort - X": a spaced dash. Weaker than a colon ("Passwort - Kunde ruft zurück"),
+# so the value must also look like a secret.
+_DASH_SEP = re.compile(rf"^(?:[ \t]+[{_W}0-9.()]+){{0,3}}?[ \t]+[-–—][ \t]+")
+# "Router-Login: admin/admin123", "Zugang: admin / Tr0ub4dor&3": login words that only count
+# with a user/password pair, because "Login" and "Zugang" alone are everyday words.
+_LOGIN_PAIR = re.compile(
+    rf"(?<![{_W}0-9])(?:[{_W}0-9]{{1,20}}-)?(?:zugang|zug[äa]nge|login|logins|anmeldung|benutzerkonto|account)"
+    rf"(?![{_W}])[ \t]*(?:[:=]|->|→)?[ \t]*"
+    r"(?P<u>[\w.@\\-]{2,64})[ \t]*/[ \t]*(?P<v>[^\s/]{3,128})",
+    re.IGNORECASE,
+)
 _WORD_CONN = re.compile(
     r"^[ \t]*(?:\((?:neu|alt|new|old)\)[ \t]*)?"
     r"(?P<conn>ist[ \t]+jetzt|ist[ \t]+nun|ist|lautet|lautete|lauten|war|wäre|sind|is|was|"
@@ -196,6 +207,8 @@ def find_keyword_spans(text: str) -> list[tuple[int, int, str, str]]:
         m = _SEP.match(rest)
         if m:
             explicit = True
+        elif _DASH_SEP.match(rest):
+            m = _DASH_SEP.match(rest)            # not explicit: value must look like a secret
         else:
             m = _WORD_CONN.match(rest)
             if m:
@@ -262,6 +275,13 @@ def find_keyword_spans(text: str) -> list[tuple[int, int, str, str]]:
                 if _core(nxt.group(1)).lower() not in STOPWORDS:
                     e = e + nxt.end(1)
         out.append((s, e, typ, "keyword"))
+
+    for lm in _LOGIN_PAIR.finditer(text):
+        v = lm.group("v").rstrip(_EDGE_PUNCT) or lm.group("v")
+        if _is_placeholder(v) or not looks_secret(v):
+            continue
+        s = lm.start("v")
+        out.append((s, s + len(v), "ZUGANGSDATEN", "keyword"))
 
     for rm in _REVERSED.finditer(text):
         v = rm.group("v")

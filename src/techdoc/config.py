@@ -79,15 +79,59 @@ def _merge(base: dict, extra: dict) -> dict:
     return out
 
 
+class ConfigError(ValueError):
+    """config.yaml or an environment override is invalid. The message is safe to show."""
+
+
+DYNAMICS_MODES = ("auto", "http", "file")
+# (section, key, type): values that must be numbers / booleans
+_NUMERIC = [("ollama", "timeout_s", float), ("ollama", "temperature", float), ("ollama", "num_ctx", int),
+            ("azure", "timeout_s", float), ("guardrail", "entropy_min_len", int),
+            ("pipeline", "max_note_chars", int), ("pipeline", "max_questions", int), ("dynamics", "timeout_s", float)]
+_MIN = {("pipeline", "max_note_chars"): 100, ("pipeline", "max_questions"): 0, ("guardrail", "entropy_min_len"): 8}
+
+
+def _validate(cfg: dict[str, Any], source: str) -> dict[str, Any]:
+    for sec in ("ollama", "azure", "guardrail", "pipeline", "dynamics", "paths"):
+        if not isinstance(cfg.get(sec), dict):
+            raise ConfigError(f"{source}: Abschnitt '{sec}' muss eine Zuordnung (key: value) sein")
+    for sec, key, typ in _NUMERIC:
+        v = cfg[sec].get(key)
+        if isinstance(v, bool):
+            raise ConfigError(f"{source}: {sec}.{key} muss eine Zahl sein")
+        try:
+            cfg[sec][key] = typ(v)
+        except (TypeError, ValueError):
+            raise ConfigError(f"{source}: {sec}.{key} muss eine Zahl sein, nicht {v!r}") from None
+        low = _MIN.get((sec, key))
+        if low is not None and cfg[sec][key] < low:
+            raise ConfigError(f"{source}: {sec}.{key} muss mindestens {low} sein")
+    mode = str(cfg["dynamics"].get("mode", "")).strip().lower()
+    if mode not in DYNAMICS_MODES:
+        raise ConfigError(f"{source}: dynamics.mode muss einer von {', '.join(DYNAMICS_MODES)} sein, nicht {mode!r}")
+    cfg["dynamics"]["mode"] = mode
+    cfg["adapter"] = str(cfg.get("adapter", "")).strip()
+    return cfg
+
+
 def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict[str, Any]:
-    """Load config.yaml (if present), apply env overrides, then explicit overrides."""
+    """Load config.yaml (if present), apply env overrides, then explicit overrides.
+
+    Raises ConfigError with a readable German message for broken YAML or invalid values.
+    """
     cfg = copy.deepcopy(DEFAULTS)
     p = Path(path) if path else Path(os.environ.get("TECHDOC_CONFIG", PROJECT_ROOT / "config.yaml"))
     if p.exists():
-        with p.open(encoding="utf-8") as fh:
-            loaded = yaml.safe_load(fh) or {}
+        try:
+            loaded = yaml.safe_load(p.read_text(encoding="utf-8-sig")) or {}
+        except yaml.YAMLError as exc:
+            mark = getattr(exc, "problem_mark", None)
+            where = f" (Zeile {mark.line + 1}, Spalte {mark.column + 1})" if mark else ""
+            raise ConfigError(f"{p.name} ist kein gültiges YAML{where}") from None
+        except (OSError, UnicodeDecodeError) as exc:
+            raise ConfigError(f"{p.name} nicht lesbar: {type(exc).__name__}") from None
         if not isinstance(loaded, dict):
-            raise ValueError(f"{p}: config must be a mapping")
+            raise ConfigError(f"{p.name}: die Konfiguration muss eine Zuordnung (key: value) sein")
         cfg = _merge(cfg, loaded)
     for env, keys in ENV_OVERRIDES.items():
         if os.environ.get(env):
@@ -97,7 +141,7 @@ def load_config(path: str | Path | None = None, overrides: dict | None = None) -
             node[keys[-1]] = os.environ[env]
     if overrides:
         cfg = _merge(cfg, overrides)
-    return cfg
+    return _validate(cfg, p.name)
 
 
 def resolve_path(cfg: dict, key: str) -> Path:

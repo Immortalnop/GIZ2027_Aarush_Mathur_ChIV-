@@ -13,24 +13,25 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from .guardrail import RedactionContext, scan_obj
+from .textio import read_text_any
+
+SUPPORTED = (".csv", ".txt", ".tsv", ".json", ".jsonl")
+
+
+class UnsupportedFormat(ValueError):
+    """The export is not a text format we can read (e.g. .xlsx)."""
+
 
 _ID_KEYS = ("ticket_id", "ticketid", "ticket", "id", "ticketnummer", "ticketnr", "incidentid", "nummer", "msdyn_name")
 
 
-def _read_text(path: Path) -> str:
-    raw = path.read_bytes()
-    for enc in ("utf-8-sig", "cp1252", "latin-1"):
-        try:
-            return raw.decode(enc)
-        except UnicodeDecodeError:
-            continue
-    return raw.decode("utf-8", errors="replace")
-
-
 def read_records(path: str | Path) -> list[dict[str, Any]]:
     p = Path(path)
-    text = _read_text(p)
     suffix = p.suffix.lower()
+    if suffix not in SUPPORTED:
+        raise UnsupportedFormat(f"Format {suffix or '(ohne Endung)'} wird nicht unterstützt. "
+                                f"Bitte als {', '.join(SUPPORTED)} exportieren (Excel: Speichern unter → CSV).")
+    text = read_text_any(p)
     if suffix == ".jsonl":
         return [json.loads(line) for line in text.splitlines() if line.strip()]
     if suffix == ".json":

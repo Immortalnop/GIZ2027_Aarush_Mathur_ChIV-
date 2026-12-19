@@ -46,7 +46,9 @@ def test_input_errors(tmp_path):
     note.write_text("x", encoding="utf-8")
     assert runner.invoke(app, ["run", "--note", str(note), "--ticket", str(bad)]).exit_code == 2
     assert runner.invoke(app, ["run"]).exit_code != 0
-    assert runner.invoke(app, ["approve", "S01", "--yes", "--add", "foo:bar"]).exit_code == 2
+    assert runner.invoke(app, ["approve", "S01", "--yes", "--add", "ohne doppelpunkt"]).exit_code == 2
+    r = runner.invoke(app, ["approve", "S01", "--yes", "--approver", "T", "--add", "foo:bar"])
+    assert r.exit_code == 0 and "nicht erkannt" in r.output        # unknown section: kept and flagged
 
 
 def test_scan_eval_history_scenarios(tmp_path):
