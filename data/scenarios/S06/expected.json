@@ -1,0 +1,21 @@
+{
+  "id": "S06",
+  "typ": "normal",
+  "titel": "Firewall-Regel geändert",
+  "arbeiten": [
+    "Firewall-Regel \"DATEV-Out\" auf der Sophos XGS 2100 angelegt",
+    "Alte Regel \"Any-Out-Temp\" deaktiviert",
+    "Verbindung mit Hr. Weber getestet, DATEV läuft",
+    "Konfigurations-Backup erstellt und auf dem NAS abgelegt"
+  ],
+  "aenderungen": [
+    "Firewall-Regel \"DATEV-Out\" angelegt: LAN 192.168.10.0/24 nach 193.27.50.0/24, TCP 443 erlaubt",
+    "Regel \"Any-Out-Temp\" deaktiviert"
+  ],
+  "folgeaufgaben": [],
+  "rueckfragen": [],
+  "keep": [
+    "192.168.10.0/24",
+    "193.27.50.0/24"
+  ]
+}

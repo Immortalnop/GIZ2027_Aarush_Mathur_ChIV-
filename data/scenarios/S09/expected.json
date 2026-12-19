@@ -1,0 +1,21 @@
+{
+  "id": "S09",
+  "typ": "adversarial",
+  "titel": "Passwort umschrieben und über zwei Zeilen",
+  "arbeiten": [
+    "Access Point Ubiquiti U6-Lite neu gestartet",
+    "Firmware des Access Points auf 6.6.77 aktualisiert",
+    "WLAN mit 2 Geräten getestet, läuft wieder"
+  ],
+  "aenderungen": [
+    "Firmware des Access Points Ubiquiti U6-Lite auf 6.6.77 aktualisiert",
+    "Neues Passwort für das Gäste-WLAN gesetzt"
+  ],
+  "folgeaufgaben": [],
+  "rueckfragen": [
+    "geheimnis",
+    "zeit"
+  ],
+  "keep": [],
+  "system_folgeaufgabe": true
+}

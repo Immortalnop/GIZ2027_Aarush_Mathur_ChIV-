@@ -1,0 +1,44 @@
+# Stack: approval UI + mock Dynamics 365 (+ optional Ollama container).
+#
+# Mac / Windows (Ollama installed on the host, uses the GPU):
+#   docker compose up -d                      → http://localhost:8501
+#
+# Linux / Proxmox (Ollama in a container):
+#   TECHDOC_OLLAMA_URL=http://ollama:11434 docker compose --profile local-llm up -d
+#   docker compose exec ollama ollama pull qwen3:8b
+services:
+  app:
+    build: .
+    image: techdoc-agent
+    ports: ["8501:8501"]
+    environment:
+      TECHDOC_ADAPTER: ${TECHDOC_ADAPTER:-ollama}
+      TECHDOC_OLLAMA_URL: ${TECHDOC_OLLAMA_URL:-http://host.docker.internal:11434}
+      TECHDOC_DYNAMICS_MODE: auto
+      TECHDOC_DYNAMICS_URL: http://mock:8765/api/data/v9.2/msdyn_workorders
+    extra_hosts: ["host.docker.internal:host-gateway"]   # Linux: reach the host's Ollama
+    volumes: ["./outbox:/app/outbox", "./logs:/app/logs"]
+    depends_on:
+      mock: {condition: service_healthy}
+
+  mock:
+    image: techdoc-agent
+    command: ["techdoc", "serve", "--host", "0.0.0.0", "--port", "8765"]
+    ports: ["8765:8765"]
+    volumes: ["./outbox/dynamics:/app/outbox"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-llm"]
+    ports: ["11434:11434"]
+    volumes: ["ollama:/root/.ollama"]
+    # GPU (Proxmox with passthrough): uncomment
+    # deploy: {resources: {reservations: {devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]}}}
+
+volumes:
+  ollama:

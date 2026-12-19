@@ -1,0 +1,14 @@
+{
+  "ticket_id": "T-2026-9020",
+  "kunde": "Kanzlei Berger & Partner",
+  "techniker": "S. Wagner",
+  "kategorie": "Onboarding",
+  "beschreibung": "Arbeitsplatz für neue Mitarbeiterin Fr. Yilmaz einrichten.",
+  "bemerkung": "Start am Montag",
+  "geraete": [
+    {
+      "name": "NAS",
+      "admin_pw": "Nas!Admin#4455"
+    }
+  ]
+}

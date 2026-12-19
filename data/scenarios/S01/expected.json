@@ -1,0 +1,16 @@
+{
+  "id": "S01",
+  "typ": "normal",
+  "titel": "Druckertreiber neu installiert",
+  "arbeiten": [
+    "Druckertreiber deinstalliert und neu installiert (v6.9.0)",
+    "Druckwarteschlange (Spooler) neu gestartet",
+    "Testdruck durchgeführt, erfolgreich"
+  ],
+  "aenderungen": [
+    "Druckertreiber für HP LaserJet M404dn neu installiert (v6.9.0)"
+  ],
+  "folgeaufgaben": [],
+  "rueckfragen": [],
+  "keep": []
+}

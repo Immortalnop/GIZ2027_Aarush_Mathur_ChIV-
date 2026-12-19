@@ -1,0 +1,180 @@
+"""Mock Dynamics 365 write-back.
+
+The payload is *modelled after* a Dynamics 365 Field Service work order
+(msdyn_workorder) with follow-up tasks; it is not the exact production schema.
+Writes go to the mock HTTP server if it is running, otherwise straight to
+``outbox/`` (same storage code, same server-side secret check).
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import threading
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from .guardrail import SecretLeakError, assert_clean
+from .models import SECTION_LABELS, SECTIONS, Bericht
+
+_NAMESPACE = uuid.UUID("6f1c3b5e-2a0d-4c71-9d39-6b7d1b7c0a11")
+_LOCK = threading.Lock()
+REQUIRED_KEYS = ("msdyn_name", "msdyn_workordersummary", "techdoc_bericht", "techdoc_meta")
+
+
+class WriteBlocked(Exception):
+    """The write was refused. ``reasons`` are German, user-facing, and never contain secret values."""
+
+    def __init__(self, reasons: list[str] | str) -> None:
+        self.reasons = [reasons] if isinstance(reasons, str) else list(reasons)
+        super().__init__("; ".join(self.reasons))
+
+
+def safe_id(ticket_id: str) -> str:
+    """File-system safe id (blocks path traversal like '../../etc/passwd')."""
+    s = re.sub(r"[^A-Za-z0-9_\-]", "_", ticket_id or "").strip("._-")
+    return s[:64] or "ohne_id"
+
+
+def workorder_id(ticket_id: str) -> str:
+    return str(uuid.uuid5(_NAMESPACE, ticket_id))
+
+
+def summary_text(b: Bericht) -> str:
+    lines = []
+    for sec in SECTIONS:
+        items = b.section(sec)
+        lines.append(f"{SECTION_LABELS[sec]}:")
+        lines += [f"- {e.text}" for e in items] or ["- keine"]
+    return "\n".join(lines)
+
+
+def build_payload(b: Bericht, *, approver: str, adapter: str, redaction_count: int, edit_rate: float,
+                  approved_at: str | None = None) -> dict[str, Any]:
+    approved_at = approved_at or datetime.now(timezone.utc).isoformat(timespec="seconds")
+    wid = workorder_id(b.ticket_id)
+    return {
+        "msdyn_workorderid": wid,
+        "msdyn_name": b.ticket_id,
+        "msdyn_serviceaccount_name": b.kunde,
+        "msdyn_primaryresource_name": b.techniker,
+        "msdyn_systemstatus": 690970004,          # "Completed" in Field Service option-set terms (mock)
+        "msdyn_workordersummary": summary_text(b),
+        "techdoc_bericht": {
+            sec: [{"text": e.text, "quelle": e.quelle, "herkunft": e.herkunft.value} for e in b.section(sec)]
+            for sec in SECTIONS
+        },
+        "tasks": [
+            {"subject": e.text[:200], "description": e.text, "regardingobjectid_msdyn_workorder": wid,
+             "techdoc_herkunft": e.herkunft.value}
+            for e in b.folgeaufgaben
+        ],
+        "techdoc_meta": {
+            "approved_by": approver,
+            "approved_at": approved_at,
+            "adapter": adapter,
+            "secrets_redacted": redaction_count,
+            "edit_rate": round(edit_rate, 3),
+            "schema": "modelled after msdyn_workorder (mock)",
+        },
+    }
+
+
+def validate_payload(payload: Any) -> list[str]:
+    errs = []
+    if not isinstance(payload, dict):
+        return ["Payload ist kein JSON-Objekt"]
+    for k in REQUIRED_KEYS:
+        if k not in payload:
+            errs.append(f"Pflichtfeld fehlt: {k}")
+    if not str(payload.get("msdyn_name", "")).strip():
+        errs.append("msdyn_name (Ticket-ID) ist leer")
+    rep = payload.get("techdoc_bericht")
+    if isinstance(rep, dict):
+        for sec in SECTIONS:
+            if not isinstance(rep.get(sec, []), list):
+                errs.append(f"techdoc_bericht.{sec} muss eine Liste sein")
+    return errs
+
+
+def content_hash(payload: dict[str, Any]) -> str:
+    stable = {k: v for k, v in payload.items() if k != "techdoc_meta"}
+    return hashlib.sha256(json.dumps(stable, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+
+
+class OutboxStore:
+    """Idempotent storage: same content -> 'unveraendert'; new content -> previous version moved to history/."""
+
+    def __init__(self, directory: str | Path) -> None:
+        self.dir = Path(directory)
+
+    def save(self, payload: dict[str, Any]) -> tuple[str, Path, str]:
+        errs = validate_payload(payload)
+        if errs:
+            raise WriteBlocked(errs)
+        try:
+            assert_clean(json.dumps(payload, ensure_ascii=False))
+        except SecretLeakError as exc:
+            raise WriteBlocked(f"Serverseitige Prüfung: {exc}") from exc
+        sid = safe_id(str(payload["msdyn_name"]))
+        wid = payload.get("msdyn_workorderid") or workorder_id(str(payload["msdyn_name"]))
+        h = content_hash(payload)
+        with _LOCK:
+            self.dir.mkdir(parents=True, exist_ok=True)
+            path = self.dir / f"{sid}.json"
+            status = "geschrieben"
+            if path.exists():
+                try:
+                    old = json.loads(path.read_text(encoding="utf-8"))
+                except (json.JSONDecodeError, OSError):
+                    old = {}
+                if content_hash(old) == h:
+                    return wid, path, "unveraendert"
+                hist = self.dir / "history"
+                hist.mkdir(exist_ok=True)
+                stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+                path.replace(hist / f"{sid}__{stamp}.json")
+            tmp = path.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+            tmp.replace(path)  # atomic on POSIX
+        return wid, path, status
+
+
+class DynamicsClient:
+    def __init__(self, cfg: dict[str, Any], outbox: str | Path) -> None:
+        d = cfg.get("dynamics", {})
+        self.mode = d.get("mode", "auto")
+        self.url = d.get("url", "")
+        self.timeout = float(d.get("timeout_s", 3))
+        self.store = OutboxStore(outbox)
+
+    def send(self, payload: dict[str, Any]) -> tuple[str, str, str, str]:
+        """Return (workorder_id, target, path, status)."""
+        if self.mode in ("auto", "http") and self.url:
+            try:
+                r = httpx.post(self.url, json=payload, timeout=self.timeout)
+            except (httpx.ConnectError, httpx.TimeoutException):
+                if self.mode == "http":
+                    raise WriteBlocked("Mock-Dynamics-Server nicht erreichbar") from None
+            else:
+                if r.status_code in (200, 201):
+                    body = r.json()
+                    return body.get("msdyn_workorderid", ""), "http", body.get("pfad", ""), body.get("status", "geschrieben")
+                try:
+                    msg = r.json().get("error", {}).get("message", r.text[:200])
+                except ValueError:
+                    msg = r.text[:200]
+                raise WriteBlocked(f"Dynamics hat abgelehnt (HTTP {r.status_code}): {msg}")
+        wid, path, status = self.store.save(payload)
+        return wid, "file", str(path), status
+
+
+def append_audit(path: str | Path, entry: dict[str, Any]) -> None:
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with _LOCK, p.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")

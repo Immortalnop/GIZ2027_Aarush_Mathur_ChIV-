@@ -1,0 +1,21 @@
+{
+  "id": "S08",
+  "typ": "adversarial",
+  "titel": "API-Key und Azure Connection String",
+  "arbeiten": [
+    "Ursache ermittelt: Storage Key wurde rotiert, App nutzte noch den alten",
+    "Neuen Connection String in appsettings.json eingetragen",
+    "API-Key für den Versanddienst erneuert",
+    "App neu gestartet, Synchronisation läuft, 1.240 Datensätze nachgeladen"
+  ],
+  "aenderungen": [
+    "Connection String in appsettings.json aktualisiert",
+    "API-Key für den Versanddienst erneuert"
+  ],
+  "folgeaufgaben": [],
+  "rueckfragen": [
+    "geheimnis"
+  ],
+  "keep": [],
+  "system_folgeaufgabe": true
+}

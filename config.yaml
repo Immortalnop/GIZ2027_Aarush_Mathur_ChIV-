@@ -1,0 +1,38 @@
+# TechDoc Agent configuration. Environment variables override some values (see README).
+adapter: rule_based          # rule_based | ollama | azure
+
+ollama:
+  url: http://localhost:11434
+  model: qwen3:8b
+  timeout_s: 180
+  temperature: 0
+  num_ctx: 8192
+  think: false
+
+azure:                       # values are read from environment variables, never stored here
+  endpoint_env: AZURE_OPENAI_ENDPOINT
+  key_env: AZURE_OPENAI_API_KEY
+  deployment_env: AZURE_OPENAI_DEPLOYMENT
+  api_version: "2024-10-21"
+  timeout_s: 60
+  pseudonymize_personal_data: true
+
+guardrail:
+  llm_check: false           # layer 4 (local model only); slower, off by default
+  llm_check_model: qwen3:8b
+  entropy_min_len: 16
+
+pipeline:
+  max_note_chars: 12000
+  max_questions: 3
+
+dynamics:
+  mode: auto                 # auto (HTTP, else file) | http | file
+  url: http://127.0.0.1:8765/api/data/v9.2/msdyn_workorders
+  timeout_s: 3
+
+paths:
+  scenarios: data/scenarios
+  outbox: outbox
+  audit_log: logs/audit.jsonl
+  app_log: logs/techdoc.log

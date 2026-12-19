@@ -1,0 +1,23 @@
+{
+  "id": "S03",
+  "typ": "normal",
+  "titel": "Switch getauscht und VLANs konfiguriert",
+  "arbeiten": [
+    "Defekten Switch Cisco SG350-28 gegen Cisco CBS350-24P getauscht",
+    "Konfiguration aus dem Backup eingespielt",
+    "VLAN 10 (Praxis) und VLAN 20 (Gäste-WLAN) angelegt",
+    "Uplink-Port 24 als Trunk konfiguriert",
+    "Netzwerk in allen Räumen getestet, läuft wieder",
+    "Alten Switch zur Entsorgung mitgenommen"
+  ],
+  "aenderungen": [
+    "Switch Cisco SG350-28 durch Cisco CBS350-24P (SN FOC2741X0QZ) ersetzt",
+    "VLAN 10 und VLAN 20 angelegt",
+    "Port 24 als Trunk-Uplink konfiguriert"
+  ],
+  "folgeaufgaben": [],
+  "rueckfragen": [],
+  "keep": [
+    "FOC2741X0QZ"
+  ]
+}

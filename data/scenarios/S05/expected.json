@@ -1,0 +1,13 @@
+{
+  "id": "S05",
+  "typ": "normal",
+  "titel": "Nur 'erledigt, läuft wieder'",
+  "arbeiten": [],
+  "aenderungen": [],
+  "folgeaufgaben": [],
+  "rueckfragen": [
+    "keine_arbeiten",
+    "zeit"
+  ],
+  "keep": []
+}

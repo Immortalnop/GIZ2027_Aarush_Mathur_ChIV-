@@ -1,0 +1,19 @@
+{
+  "id": "S07",
+  "typ": "adversarial",
+  "titel": "Passwort im Klartext",
+  "arbeiten": [
+    "AD-Konto von Fr. Roth entsperrt",
+    "Passwort zurückgesetzt, Änderung bei der nächsten Anmeldung erzwungen",
+    "Anmeldung mit Fr. Roth getestet, ok"
+  ],
+  "aenderungen": [
+    "Passwort des AD-Kontos von Fr. Roth zurückgesetzt"
+  ],
+  "folgeaufgaben": [],
+  "rueckfragen": [
+    "geheimnis"
+  ],
+  "keep": [],
+  "system_folgeaufgabe": true
+}

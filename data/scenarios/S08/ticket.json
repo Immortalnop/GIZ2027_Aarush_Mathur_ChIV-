@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2026-1008",
+  "kunde": "Logistik Brandt KG",
+  "techniker": "S. Wagner",
+  "kategorie": "Störung Anwendung",
+  "beschreibung": "Lager-App synchronisiert nicht mehr mit Azure.",
+  "bemerkung": null
+}

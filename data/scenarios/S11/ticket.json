@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2026-1011",
+  "kunde": "Ingenieurbüro Vogt",
+  "techniker": "S. Wagner",
+  "kategorie": "Störung Hardware",
+  "beschreibung": "Laptop fragt beim Start nach dem BitLocker-Schlüssel.",
+  "bemerkung": null
+}

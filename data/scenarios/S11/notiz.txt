@@ -1,0 +1,6 @@
+Ingenieurbüro Vogt - laptop Dell Latitude 5450 von hr. vogt startet nur noch mit bitlocker abfrage
+nach BIOS update. recovery key aus entra id geholt:
+412093-558217-036861-729950-118734-604428-339911-270016
+damit entsperrt, bitlocker angehalten, bios update abgeschlossen, bitlocker wieder aktiv
+dabei gleich wlan neu verbunden, wpa2 schlüssel: Vogt-Ing!WLAN#2026xk
+läuft, kunde informiert. 08:30-09:20

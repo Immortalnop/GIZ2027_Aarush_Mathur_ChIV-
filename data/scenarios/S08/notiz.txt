@@ -1,0 +1,7 @@
+Logistik Brandt KG - lagerapp sendet keine daten mehr an azure
+ursache: storage key wurde rotiert, app hatte noch den alten
+neuen connection string in appsettings.json eingetragen:
+DefaultEndpointsProtocol=https;AccountName=brandtlager;AccountKey=q8Zr1fXk2Lw9Ty3Hb7Nc4Vd6Mp0Qs5Ju8Ea2Gi4Ko6Wy1Rx3Tz5Uv7Bn9Cm0Dl==;EndpointSuffix=core.windows.net
+zusätzlich API-Key für versanddienst erneuert: sk-live-7fG2kL9mQ4wE8rT1yU6iO3pA5sD0hJ2k
+app neu gestartet, sync läuft, 1.240 datensätze nachgeladen
+dauer ca 1,5h

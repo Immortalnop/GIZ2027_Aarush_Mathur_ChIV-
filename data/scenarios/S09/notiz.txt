@@ -1,0 +1,6 @@
+Hausverwaltung Petersen, wlan im besprechungsraum ging nicht
+access point Ubiquiti U6-Lite neu gestartet und firmware auf 6.6.77 aktualisiert
+router-admin kennwort ist der firmenname rückwärts plus 1987
+und das neue gäste-wlan pw steht hier: Pete
+rsen!Gast#77
+läuft wieder, 2 geräte getestet

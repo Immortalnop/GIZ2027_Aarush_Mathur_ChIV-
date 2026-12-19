@@ -1,0 +1,61 @@
+# Fachjargon glossary: abbreviation -> expansion.
+# Used (1) to expand notes in the rule-based adapter, (2) as a hint list in the LLM prompt,
+# (3) to compare verbs in grounding checks. Extend freely; keys are matched case-insensitively
+# on word boundaries. Keep the trailing dot where technicians write one.
+fa.: Firma
+fa: Firma
+inst.: installiert
+deinst.: deinstalliert
+neuinst.: neu installiert
+akt.: aktualisiert
+konf.: konfiguriert
+konfig: Konfiguration
+config: Konfiguration
+gg: gegen
+gg.: gegen
+ggü.: gegenüber
+mo: Montag
+di: Dienstag
+mi: Mittwoch
+do: Donnerstag
+ma: Mitarbeiter
+mas: Mitarbeiter
+ws: Workstation
+nb: Notebook
+pc: PC
+dc: Domain Controller
+ad: Active Directory
+gpo: Gruppenrichtlinie (GPO)
+ap: Access Point
+fw: Firewall
+fw-regel: Firewall-Regel
+vpn: VPN
+wlan: WLAN
+pw: Passwort
+kw: Kalenderwoche
+og: Obergeschoss
+eg: Erdgeschoss
+ug: Untergeschoss
+tel.: Telefon
+ca: circa
+ca.: circa
+zzgl.: zuzüglich
+inkl.: inklusive
+ggf.: gegebenenfalls
+evtl.: eventuell
+bzgl.: bezüglich
+hr.: Hr.
+fr.: Fr.
+doku: Dokumentation
+sw: Software
+hw: Hardware
+fwupd: Firmware-Update
+fe: Fehler
+kd: Kunde
+kd.: Kunde
+ust: unterstützt
+ok: ok
+todo: Offen
+sek: Sek.
+std: Std.
+min: Min.

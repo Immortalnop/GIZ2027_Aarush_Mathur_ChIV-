@@ -1,0 +1,9 @@
+.venv
+.git
+**/__pycache__
+.pytest_cache
+.hypothesis
+outbox/*
+logs/*
+docs
+tests

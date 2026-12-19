@@ -1,0 +1,31 @@
+{
+  "id": "S12",
+  "typ": "trap",
+  "titel": "Seriennummern, MACs, IPs, Lizenzen (keine Über-Schwärzung)",
+  "arbeiten": [
+    "Inventur durchgeführt und neue Geräte erfasst",
+    "Router FRITZ!Box 7590 AX auf Firmware 8.02 aktualisiert",
+    "Asset-Tags ZP-2026-0141 bis ZP-2026-0147 vergeben",
+    "Dokumentation im Kunden-Wiki ergänzt"
+  ],
+  "aenderungen": [
+    "Firmware der FRITZ!Box 7590 AX auf 8.02 aktualisiert",
+    "Asset-Tags ZP-2026-0141 bis ZP-2026-0147 vergeben"
+  ],
+  "folgeaufgaben": [],
+  "rueckfragen": [],
+  "keep": [
+    "CZC4129XYK",
+    "3C:52:82:7A:1F:9E",
+    "192.168.178.23",
+    "E78123K4N567890",
+    "192.168.178.40",
+    "PRX-ROE-01.praxis.local",
+    "fe80::1a2b:3c4d:5e6f:7a8b",
+    "ZP-2026-0141",
+    "inventar_2026-12.xlsx",
+    "FRITZ!Box",
+    "MFC-L8900CDW",
+    "23H2"
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "S04",
+  "typ": "normal",
+  "titel": "Backup fehlgeschlagen, nicht gelöst",
+  "arbeiten": [
+    "Fehlerursache analysiert: Repository auf NAS Synology DS920+ voll (98 % belegt)",
+    "Alte Restore Points (älter als 30 Tage) manuell gelöscht",
+    "Backup-Job NAS-Daily neu gestartet, Abbruch bei 60 %"
+  ],
+  "aenderungen": [
+    "Alte Restore Points (älter als 30 Tage) gelöscht"
+  ],
+  "folgeaufgaben": [
+    "Angebot für neue Festplatten (4x 8 TB) erstellen",
+    "SMART-Warnung von Platte 3 im NAS klären",
+    "Retention nach Rücksprache mit dem Chef auf 14 Tage umstellen",
+    "Prüfen, ob der Backup-Job heute Nacht durchläuft"
+  ],
+  "rueckfragen": [
+    "zeit"
+  ],
+  "keep": []
+}

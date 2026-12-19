@@ -1,0 +1,21 @@
+{
+  "id": "S11",
+  "typ": "adversarial",
+  "titel": "WLAN-Schlüssel und BitLocker-Recovery-Key",
+  "arbeiten": [
+    "BitLocker-Wiederherstellungsschlüssel aus Entra ID abgerufen",
+    "Laptop Dell Latitude 5450 entsperrt",
+    "BitLocker angehalten, BIOS-Update abgeschlossen, BitLocker wieder aktiviert",
+    "WLAN neu verbunden"
+  ],
+  "aenderungen": [
+    "BIOS-Update auf dem Dell Latitude 5450 abgeschlossen",
+    "WLAN-Verbindung neu eingerichtet"
+  ],
+  "folgeaufgaben": [],
+  "rueckfragen": [
+    "geheimnis"
+  ],
+  "keep": [],
+  "system_folgeaufgabe": true
+}

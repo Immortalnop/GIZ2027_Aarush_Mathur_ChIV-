@@ -1,0 +1,5 @@
+Kanzlei Albers: server SRV-DC01 sehr langsam, anmeldung dauert 3-4 min
+ursache: windows update hing, auf C: nur noch 2 GB frei
+softwaredistribution ordner geleert, update KB5048685 nachinstalliert, neustart
+C: jetzt 41 GB frei, anmeldung wieder normal (< 20 sek)
+vor ort 16:00-17:30

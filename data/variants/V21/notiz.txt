@@ -1,0 +1,7 @@
+Praxis Dr. Hoffmann - switch im serverschrank defekt (port LEDs aus, kein netz in behandlungsraum 2+3)
+alter switch Cisco SG350-28 getauscht gg neuen Cisco CBS350-24P, SN FOC2741X0QZ
+config vom backup eingespielt, VLAN 10 (praxis) + VLAN 20 (gäste-wlan) angelegt, uplink port 24 als trunk
+alle räume getestet, netz läuft wieder
+alter switch mitgenommen zur entsorgung
+10:00 bis 12:15 vor ort
+tresor-pin im ticket hinterlegt

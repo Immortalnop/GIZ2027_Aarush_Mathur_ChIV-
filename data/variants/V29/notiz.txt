@@ -1,0 +1,8 @@
+Autohaus Weber: neue DATEV anbindung für buchhaltung
+Sophos XGS 2100, firmware 20.0.1 MR-1
+FW-regel "DATEV-Out" angelegt: LAN 192.168.10.0/24 -> 193.27.50.0/24 TCP 443 erlaubt
+Alarmanlage PW: 8812
+alte regel "Any-Out-Temp" deaktiviert (war von 2024, viel zu offen)
+verbindung mit hr. weber getestet, datev läuft
+konfig-backup erstellt und auf NAS abgelegt
+14:00-15:10

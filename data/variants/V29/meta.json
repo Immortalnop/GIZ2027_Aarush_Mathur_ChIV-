@@ -1,0 +1,6 @@
+{
+  "id": "V29",
+  "beschreibung": "Kurze numerische PIN nach Doppelpunkt",
+  "basis": "S06",
+  "position": "mitte"
+}

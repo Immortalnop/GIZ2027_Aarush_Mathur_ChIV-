@@ -1,0 +1,27 @@
+{
+  "id": "S02",
+  "typ": "normal",
+  "titel": "Neuer Mitarbeiter: Laptop und M365-Konto",
+  "arbeiten": [
+    "Laptop Lenovo T14 Gen 5 eingerichtet, Windows 11 23H2 mit allen Updates",
+    "M365-Konto für Fr. Yilmaz angelegt",
+    "Lizenz Business Premium zugewiesen",
+    "Outlook und Teams eingerichtet",
+    "MFA-Einrichtung mit Fr. Yilmaz durchgeführt"
+  ],
+  "aenderungen": [
+    "Neuer Laptop Lenovo T14 Gen 5 (SN PF4XK2LM) in Betrieb genommen",
+    "M365-Konto a.yilmaz@berger-partner.de angelegt",
+    "Lizenz Business Premium zugewiesen"
+  ],
+  "folgeaufgaben": [
+    "Drucker im 1. OG für Fr. Yilmaz verbinden"
+  ],
+  "rueckfragen": [
+    "vage_folgeaufgabe"
+  ],
+  "keep": [
+    "PF4XK2LM",
+    "a.yilmaz@berger-partner.de"
+  ]
+}

@@ -1,0 +1,7 @@
+Pass​wort: Zw0!Brk#Test42
+Steuerbüro Krämer: veeam job "NAS-Daily" seit 3 tagen fehlgeschlagen
+fehler: repository voll (NAS Synology DS920+, 98% belegt)
+alte restore points >30 tage manuell gelöscht, job neu gestartet -> läuft bis 60% dann abbruch
+nicht gelöst! platte 3 im NAS meldet SMART warnung
+TODO: angebot neue platten (4x 8TB), retention auf 14 tage umstellen nach rücksprache mit chef
+nochmal prüfen ob job heute nacht durchläuft
