@@ -19,7 +19,8 @@ from typing import Any
 
 import httpx
 
-from .guardrail import SecretLeakError, assert_clean
+from . import egress
+from .guardrail import SecretLeakError
 from .models import SECTION_LABELS, SECTIONS, Bericht
 
 _NAMESPACE = uuid.UUID("6f1c3b5e-2a0d-4c71-9d39-6b7d1b7c0a11")
@@ -141,9 +142,9 @@ class OutboxStore:
         if errs:
             raise WriteBlocked(errs)
         try:
-            assert_clean(json.dumps(payload, ensure_ascii=False))
+            egress.check("dynamics-datei", payload)
         except SecretLeakError as exc:
-            raise WriteBlocked(f"Serverseitige Prüfung: {exc}") from exc
+            raise WriteBlocked(f"Serverseitige Prüfung: {exc}") from None
         sid = safe_id(str(payload["msdyn_name"]))
         wid = payload.get("msdyn_workorderid") or workorder_id(str(payload["msdyn_name"]))
         h = content_hash(payload)
@@ -182,8 +183,17 @@ class DynamicsClient:
         self.store = OutboxStore(outbox)
         self.sleep = time.sleep
         self.throttled = 0           # 429 answers seen by this client (load test reads it)
+        try:
+            from .config import resolve_path
+            self.audit: Any = resolve_path(cfg, "audit_log")
+        except (KeyError, TypeError, ValueError):
+            self.audit = None
 
     def _post_once(self, payload: dict[str, Any]) -> tuple[str, str, str, str] | None:
+        try:
+            egress.check("dynamics-http", payload, audit=self.audit)
+        except SecretLeakError as exc:
+            raise WriteBlocked(str(exc)) from None
         try:
             r = httpx.post(self.url, json=payload, timeout=self.timeout)
         except (httpx.ConnectError, httpx.TimeoutException):
@@ -225,6 +235,11 @@ class DynamicsClient:
 
 
 def append_audit(path: str | Path, entry: dict[str, Any]) -> None:
+    """Append one line. The entry passes the egress gate first (types and counts only, never values)."""
+    try:
+        egress.check("audit", entry)
+    except SecretLeakError as exc:
+        raise WriteBlocked(f"Audit-Eintrag gesperrt: {exc}") from None
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     with _LOCK, p.open("a", encoding="utf-8") as fh:

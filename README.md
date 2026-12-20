@@ -16,15 +16,28 @@ technician has approved it.
         ↓ + Rückfrage: "Wurden die Zugangsdaten im Passwortmanager hinterlegt …?"
 ```
 
-## Quick start (5 commands)
+## Quick start
+
+Run these from the project folder (`GIZ2027_Aarush_Mathur_ChIV/`):
 
 ```bash
-make setup                         # venv + install (uv if available)
-make test                          # 1,130 tests, no model needed
-.venv/bin/techdoc run S07          # draft for the "plain password" scenario
-make ui                            # approval UI → http://localhost:8501
-make eval                          # evaluation → docs/results.md
+make setup                                        # 1. venv + install (uv if available)
+make test                                         # 2. 1,372 tests, no model needed (~1 min)
+.venv/bin/techdoc run S07                         # 3. draft for the "plain password" scenario (nothing written)
+.venv/bin/techdoc approve S07 --yes --user u-mkeller   # 4. approve → outbox/T-….json + logs/audit.jsonl
+make ui                                           # 5. approval UI → http://localhost:8501 (Ctrl+C to stop)
+make eval                                         # 6. evaluation of all 42 inputs → docs/results.md
+make clean                                        # empty outbox/ and logs/ again
 ```
+
+Optional, for the secret register, reuse detection across customers and "not a secret" exceptions (the UI and
+the demo use them). Set it in every terminal you use, and keep the same value, since a new key starts a new register:
+
+```bash
+export TECHDOC_FINGERPRINT_KEY=$(openssl rand -hex 32)    # Windows PowerShell: $env:TECHDOC_FINGERPRINT_KEY="<64 hex chars>"
+```
+
+Prefer Docker? `docker compose up -d` starts the UI and the mock Dynamics server (see [Deployment](#deployment)).
 
 Optional local model (default backend for real use):
 
@@ -44,11 +57,14 @@ python -m venv .venv
 .venv/bin/pip install -e ".[dev]"          # Windows: .venv\Scripts\pip install -e ".[dev]"
 .venv/bin/python -m pytest                   # Windows: .venv\Scripts\python -m pytest
 .venv/bin/techdoc run S07                    # Windows: .venv\Scripts\techdoc run S07
-.venv/bin/python -m streamlit run app/streamlit_app.py
+.venv/bin/python -m streamlit run app/streamlit_app.py   # Windows: .venv\Scripts\python -m streamlit run app/streamlit_app.py
 ```
 
+Optional extras, added inside the brackets: `claude` (Claude adapter), `azure` (OpenAI client library),
+`voice` (local dictation), e.g. `pip install -e ".[dev,claude]"`. `make setup` installs `dev`, `azure` and `claude`.
+
 With [uv](https://docs.astral.sh/uv/): `uv venv --python 3.12 .venv && uv pip install -e ".[dev]"`.
-After `source .venv/bin/activate` the `.venv/bin/` prefix can be dropped.
+After `source .venv/bin/activate` (Windows: `.venv\Scripts\activate`) the `.venv/bin/` prefix can be dropped.
 
 ### All `make` targets
 
@@ -74,7 +90,7 @@ After `source .venv/bin/activate` the `.venv/bin/` prefix can be dropped.
 
 1. Sidebar → **Quelle**: *Szenario* (pick one of the 42 inputs; *Rohdaten anzeigen* shows the unredacted
    input for the demo) or *Eigene Eingabe* (paste a note and ticket JSON).
-2. **Modell**: *Regelbasiert* (no model), *Ollama (lokal)* or *Azure OpenAI*. **Angemeldet als**: a demo user
+2. **Modell**: *Regelbasiert* (no model), *Ollama (lokal)*, *Claude*, *Azure OpenAI* or *OpenAI-kompatibel*; a cloud choice shows which model and that the egress gate is on. **Angemeldet als**: a demo user
    (simulated Entra ID sign-in). The approver is taken from this session; *L. Peters (azubi)* may draft but not
    approve, *S. Otto (teamleitung)* also sees the **Geheimnis-Register** (rotation debt, "not a secret" proposals).
    *Briefing vor dem Einsatz* shows earlier reports for the ticket's customer. With the `[voice]` extra, *Eigene
@@ -118,9 +134,20 @@ then writes through the container into `outbox/dynamics/`. Stop the stack (`dock
 | rule-based | default for tests; `--adapter rule_based`; also the automatic fallback |
 | Ollama (local) | `ollama pull qwen3:8b`, Ollama running, then `--adapter ollama` or `TECHDOC_ADAPTER=ollama`; `make smoke` checks it |
 | Azure OpenAI | set `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT`, then `--adapter azure` |
-| vLLM / any OpenAI-compatible server | set `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_MODEL` and `OPENAI_COMPAT_API_KEY` (any value if the server has no auth), then `--adapter openai_compat` |
+| Claude (Anthropic API) | `make setup` installs the `[claude]` extra; sign in with `ant auth login` (browser sign-in to a Claude Console account, no key to copy) **or** set `ANTHROPIC_API_KEY`; then `--adapter claude`. Model in `config.yaml` → `claude.model` (default `claude-opus-5-5`), or `--model claude-sonnet-5-5` / `TECHDOC_CLAUDE_MODEL` |
+| vLLM / OpenAI / Mistral / OpenRouter / LM Studio … (any OpenAI-compatible API) | set `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_MODEL` and `OPENAI_COMPAT_API_KEY` (any value if the server has no auth), then `--adapter openai_compat` |
 
-`techdoc check` shows which backends are reachable. Cloud backends get pseudonymised text only.
+Switch models per run with `--model` (`techdoc run S07 -a ollama -m gpt-oss:20b`, `-a claude -m claude-haiku-5-5`),
+per installation in `config.yaml`, or with the environment variables below. `techdoc check` shows which backends are
+reachable; for Claude it also makes a free live request (model lookup, no note data) and says whether the sign-in
+has expired. The UI shows the same, checked at most every 10 minutes. **Keys and tokens are never written into `config.yaml`**: a config with an `api_key`/`token`/`password`
+value is refused at start-up. Cloud backends get redacted, pseudonymised text only, and every prompt passes the
+egress gate first (below).
+
+**Claude subscriptions.** A claude.ai Pro/Max subscription is a chat plan, not an API credential, and its sign-in
+can't be reused by other apps, so it isn't offered here. API use is billed to a Claude Console organisation;
+Max, Team and Ultra plans include monthly API credits that can be claimed on claude.ai for that organisation, and
+`ant auth login` then uses them without an API key. The same applies to other vendors' chat subscriptions.
 
 ### Trying the cases
 
@@ -173,7 +200,8 @@ note.txt + ticket.json            (or dictated: local Whisper → text)
    ├─ 0. Canary self-test ── fresh random secrets must be caught, else no drafts (fail closed)
    ├─ 1. Guardrail pass 1  ── normalise → 4 detector layers → [GEHEIMNIS:TYP_n]   (note + every JSON field)
    ├─ 2. Injection quarantine ── suspicious sentences replaced, fake <tags> neutralised
-   ├─ 3. Extraction ── adapter (rule_based | ollama | azure | openai_compat), JSON schema,
+   ├─ 3. Extraction ── adapter (rule_based | ollama | claude | azure | openai_compat), JSON schema,
+   │                   prompt leaving the machine → egress gate,
    │                   retry once, then rule-based fallback + "manuell prüfen"
    ├─ 4. Guardrail pass 2  ── on the model output
    ├─ 5. Grounding ── quelle / numbers / identifiers / actions / placeholders / injection / result-only
@@ -182,7 +210,7 @@ note.txt + ticket.json            (or dictated: local Whisper → text)
 DraftResult  ──►  technician edits & approves (UI or CLI)
                      │
                      ├─ Guardrail pass 3 + salted fingerprints of earlier secrets
-                     ├─ Final gate (assert_clean) ── server checks again (defence in depth)
+                     ├─ Egress gate ── before Dynamics HTTP, outbox file and audit log; server checks again
                      ▼
               Send queue (SQLite) ─► Mock Dynamics 365 (HTTP, 429 + Retry-After) or outbox/
               + audit.jsonl (no content) + secret register (keyed fingerprints only)
@@ -203,6 +231,27 @@ An **allowlist** keeps serial numbers, MAC/IP/IPv6 addresses, hostnames, GUIDs, 
 names, versions, times, asset tags, product names (`TL-R600VPN-Gerät`, `TSP143III-Drucker`), Outlook
 `cid:` image references and AD `extensionAttribute` names. **Fail-closed**: if a scan raises, the whole text is replaced.
 Findings store type and position only, never the value. Logs are redacted at record creation.
+
+### Egress gate (`egress.py`): nothing secret leaves the process
+
+Every path out of the process goes through one checkpoint: the model prompt (cloud APIs, and an Ollama server
+that is not on this machine), the Dynamics write-back (HTTP and the file outbox), the send queue payload and the
+audit log. On the raw and the normalised text it checks:
+
+1. every layer-1/2 rule, plus layer 3 for cloud models;
+2. salted fingerprints of every secret redacted from this ticket (a secret pasted back in, even without a label);
+3. **this installation's own credentials**: every environment variable whose name marks a credential
+   (`…_API_KEY`, `…TOKEN`, `…SECRET`, `…PASSWORD`, `…CONNECTION_STRING`, …), the Azure key under whatever name
+   `azure.key_env` gives, and any names listed under `egress.credential_env`, so a key can't end up in a prompt,
+   report or log.
+
+It **fails closed** (a check that raises blocks the data), and each block is written to the audit log with the sink
+and the secret types, never a value. A blocked model prompt is not sent; the draft falls back to the local rules.
+**Layer 4 only runs on this machine**: it reads unredacted sentences, so if `ollama.url` points at another server it
+is skipped with a warning. On-site servers can be listed under `egress.trusted_hosts`. Names, e-mail addresses and
+phone numbers are masked before **every** model that leaves the machine (Claude, Azure, OpenAI-compatible, a remote
+Ollama) and restored in the draft: `egress.pseudonymize_personal_data` (on by default; the old key
+`azure.pseudonymize_personal_data` is still read).
 
 ### Hallucination control (`grounding.py`)
 
@@ -249,7 +298,7 @@ unknown placeholder, if its source is a quarantined injection, or if an *Arbeite
 
 ```bash
 techdoc scenarios                                   # list the 12 scenarios + 30 variants
-techdoc run S10 [--adapter ollama] [--json]         # draft only, nothing written
+techdoc run S10 [--adapter ollama] [--model gpt-oss:20b] [--json]   # draft only, nothing written
 techdoc run --note n.txt --ticket t.json            # your own files
 techdoc approve S07 --user u-mkeller [--edit] [--yes]
 techdoc approve S05 --yes --user u-mkeller --answer "outlook profil neu angelegt" --answer "10:15-10:45"
@@ -259,7 +308,7 @@ techdoc eval [--adapter ollama] [--only S01,S07] [--no-variants] --out docs/resu
 techdoc scan notiz.txt            # guardrail only (or: echo "PW: x" | techdoc scan -)
 techdoc scan-history export.csv --out report.md
 techdoc serve                     # mock Dynamics 365 on :8765 (TECHDOC_MOCK_LIMIT=5/1 imitates throttling)
-techdoc check [--smoke]           # backends available? German smoke test
+techdoc check [--smoke]           # backends available? (Claude: live sign-in check) German smoke test
 techdoc eval --set blind2 --out docs/blind/round2.md   # score a frozen blind set
 techdoc users                     # demo users and roles
 techdoc queue status|run [--wait]|retry N              # send queue
@@ -284,7 +333,8 @@ in the payload and reported for review; anything that looks like a secret blocks
 
 | Variable | Purpose |
 | --- | --- |
-| `TECHDOC_ADAPTER` | `rule_based` \| `ollama` \| `azure` \| `openai_compat` |
+| `TECHDOC_ADAPTER` | `rule_based` \| `ollama` \| `claude` \| `azure` \| `openai_compat` |
+| `ANTHROPIC_API_KEY` (or `ant auth login`), `TECHDOC_CLAUDE_MODEL`, `TECHDOC_CLAUDE_EFFORT` | Claude: credentials, model id, effort (`low`…`max`, `off`) |
 | `TECHDOC_OLLAMA_URL`, `TECHDOC_OLLAMA_MODEL` | local model |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | Azure OpenAI |
 | `OPENAI_COMPAT_BASE_URL`, `OPENAI_COMPAT_API_KEY`, `OPENAI_COMPAT_MODEL` | e.g. vLLM on Proxmox |
@@ -302,14 +352,14 @@ in the payload and reported for review; anything that looks like a secret blocks
 ## Tests
 
 ```bash
-make test        # 1,130 tests in ~60 s, no model, deterministic (this is what CI runs)
+make test        # 1,372 tests in ~60 s, no model, deterministic (this is what CI runs)
 make test-llm    # pytest -m llm: leak + quality tests against qwen3:8b
 pytest -m voice  # real Whisper dictation (needs the [voice] extra)
 ```
 
 | File | What it proves |
 | --- | --- |
-| `test_leakage.py` | 0 leaks for 42 inputs × 3 adapters (rule-based, an *echo* model that copies all input, a *leaky* model that invents secrets) across draft, prompt, payload, outbox, audit log and logs |
+| `test_leakage.py` | 0 leaks for 42 inputs × 4 adapters (rule-based, an *echo* model that copies all input, the same echo model as a cloud API, a *leaky* model that invents secrets) across draft, prompt, payload, outbox, audit log and logs |
 | `test_fuzz.py` | 1,200 generated keyword secrets, 300 JSON-field secrets, 300 benign technical-token sets |
 | `test_guardrail.py` | every detector, 40 no-false-positive cases, obfuscations, fail-closed, log redaction, layer 4, ReDoS-safe performance |
 | `test_grounding.py` | planted fakes caught (incl. the real qwen3 “Toner ersetzt” hallucination), legitimate rephrasings kept |
@@ -325,6 +375,7 @@ pytest -m voice  # real Whisper dictation (needs the [voice] extra)
 | `test_metamorphic.py` | harmless changes (reordered lines, CRLF/blank lines, typos, English labels, extra text) never cause a leak or lose a technical id; an inserted secret changes only its placeholder |
 | `test_segments.py`, `test_changes.py`, `test_layer4.py` | quotes by sentence number, suggested Änderungen, layer 4 only when unsure |
 | `test_identity.py`, `test_queue.py`, `test_retention.py` | roles, send queue under throttling (15 concurrent approvals), deletion plan |
+| `test_egress.py` | every sink calls the gate; own API keys and re-inserted secrets blocked; fails closed; blocks audited without values; no false blocks on all 42 inputs in both quote modes; layer 4 never runs against a remote server; Claude adapter (fake client): request shape, refusals, error mapping, nothing secret sent; model switching; keys in `config.yaml` refused |
 | `test_secret_registry.py`, `test_allowlist.py`, `test_canary.py`, `test_billing.py`, `test_briefing.py`, `test_drift.py`, `test_voice.py` | Phase 8 features |
 
 ## Public datasets
@@ -363,6 +414,7 @@ docker compose exec ollama ollama pull qwen3:8b
 
 docker compose up -d --build               # after changing the code: rebuild the image
 docker compose logs -f app                 # follow the UI container's log
+# the image has no [claude] extra: use Ollama, Azure or openai_compat in the container
 docker compose down                        # stop
 ```
 
@@ -386,6 +438,7 @@ GIZ2027_Aarush_Mathur_ChIV/
 ├── README.md                      this file
 ├── pyproject.toml                 package metadata, `techdoc` entry point, pytest config
 ├── requirements.txt               pinned minimums (alternative to pyproject)
+├── PROJECT_GUIDE.md               long study guide (git-ignored, local only)
 ├── uv.lock, requirements.lock     exact locked versions; hashed export used by the Docker build
 ├── config.yaml                    backend, guardrail, pipeline, Dynamics, paths
 ├── Makefile                       setup / test / eval / ui / serve / datasets / benchmark shortcuts
@@ -396,6 +449,7 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── models.py                  Ticket, Eintrag, Bericht, Finding, DraftResult, …
 │   ├── config.py                  config.yaml + env overrides
 │   ├── pipeline.py                run_pipeline() → draft, approve() → the only write
+│   ├── egress.py                  egress gate: every prompt/payload/log line leaving the process
 │   ├── extract.py                 German system prompt, schema, retry, fallback
 │   ├── grounding.py               hallucination checks
 │   ├── questions.py               ≤ 3 German follow-up questions
@@ -431,12 +485,13 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   │   ├── entropy.py             layer 3: entropy + allowlist
 │   │   ├── defaults.py            vendor default passwords (used by layer 2)
 │   │   ├── llm_check.py           layer 4: local-model check (only where unsure by default)
-│   │   ├── scanner.py             scan_and_redact, scan_obj, assert_clean, fingerprints
+│   │   ├── scanner.py             scan_and_redact, scan_obj, assert_clean (used by the egress gate), fingerprints
 │   │   └── log_filter.py          redaction of every log record
 │   └── adapters/
 │       ├── base.py                adapter interface + errors
 │       ├── rule_based.py          deterministic extractor (CI, fallback)
 │       ├── ollama.py              local model (default)
+│       ├── claude.py              Claude via the Anthropic API (optional [claude] extra)
 │       └── openai_compat.py       Azure OpenAI + any OpenAI-compatible server (vLLM)
 ├── app/streamlit_app.py           German approval UI
 ├── scripts/
@@ -446,6 +501,7 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── smoke_ollama.py            Phase 0 model check
 │   ├── generate_blind.py          blind notes from another model (gpt-oss:20b), round 1 / round 2
 │   ├── blind_set.py               import human-written notes, freeze, status
+│   ├── compare_models.py          model comparison table from eval JSON → docs/models/
 │   └── load_test.py               N approvals at once against a throttled mock
 ├── data/
 │   ├── scenarios/S01…S12/         notiz.txt, ticket.json, expected.json (gold), secrets.json (canaries)
@@ -454,22 +510,41 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── samples/ticket_export.csv  sample old-ticket export for scan-history
 │   ├── blind/, blind2/            frozen blind sets (round 1 G01–G24, round 2 R01–R20)
 │   └── external/                  downloaded public datasets (git-ignored)
-├── tests/                         34 test files, 1,130 tests (+ `-m llm`, `-m voice`)
+├── tests/                         35 test files, 1,372 tests (+ `-m llm`, `-m voice`)
 ├── docs/
 │   ├── report.md                  technical report incl. Azure/Proxmox plan
-│   ├── slides.md                  presentation (6 slides)
+│   ├── slides.md                  presentation (7 slides)
 │   ├── demo_script.md             10-minute live demo
 │   ├── results.md / .json         rule-based evaluation
 │   ├── results_ollama.md / .json  qwen3:8b evaluation
 │   ├── altbestand_scan.md         sample history-scan report
 │   ├── dataset_benchmark.md       guardrail on public data
 │   ├── blind/                     blind test rounds and results
+│   ├── blind_test_brief.md, blind_test_template.txt   how to write human blind notes
 │   ├── models/                    model comparison (qwen3:8b, qwen2.5-coder:7b, gpt-oss:20b)
 │   ├── load_test.md, supply_chain.md
 │   └── compliance/                DSFA, deletion plan, EU AI Act note
-├── outbox/                        mock Dynamics work orders (+ history/)
-└── logs/                          audit.jsonl (no content), queue.sqlite3, secrets_registry.sqlite3
+├── outbox/                        approved work orders written directly (+ history/); dynamics/ = written via the mock server
+└── logs/                          audit.jsonl (no content), queue.sqlite3 (send queue), secrets_registry.sqlite3
 ```
+
+`outbox/` and `logs/` are git-ignored and created on first use; `make clean` empties them.
+
+### Working with the folders
+
+| You want to … | Go to |
+| --- | --- |
+| try your own note | write `notiz.txt` + `ticket.json` anywhere, then `techdoc run --note notiz.txt --ticket ticket.json` (or paste them in the UI: *Eigene Eingabe*) |
+| see what was written | `outbox/<ticket>.json` (file mode, or the mock was not running) or `outbox/dynamics/` (via the mock server / Docker); earlier versions in `history/` |
+| see who approved what | `logs/audit.jsonl`: one JSON line per approval or blocked exit, counts and types only |
+| add a test scenario | new folder `data/scenarios/S13/` with `notiz.txt`, `ticket.json`, `expected.json` (gold report) and `secrets.json` (the planted secrets); it is picked up by `techdoc scenarios`, `make eval` and the leak tests (then update the count of 42 in `tests/test_evaluation.py`; `secrets.json` is `[]` for a normal case) |
+| regenerate the attack variants | edit `scripts/generate_variants.py`, then `make variants` |
+| change model, paths, Dynamics target | `config.yaml` (or the environment variables under [Configuration](#configuration)); never put keys there |
+| change the prompt | `src/techdoc/extract.py` (`SYSTEM_PROMPT`); re-run `make eval-llm` and compare with `docs/models/` |
+| change what counts as a secret | `src/techdoc/guardrail/` (layer files), then `make test`: the leak, fuzz and false-alarm tests must stay green |
+| add a model backend | new file in `src/techdoc/adapters/`, register it in `adapters/__init__.py`; the egress gate applies automatically if `is_cloud = True` |
+| read results | `docs/results.md` (rule-based), `docs/results_ollama.md`, `docs/models/`, `docs/blind/` |
+| submission documents | `docs/report.md`, `docs/slides.md`, `docs/demo_script.md`, `docs/compliance/` |
 
 ## Scenarios
 
@@ -502,3 +577,10 @@ are synthetic.
 - The Dynamics payload is *modelled after* `msdyn_workorder`; the real Web API, Entra ID auth and option sets
   are designed in `docs/report.md`, not built.
 - The German scenarios should be reviewed by a native-speaking IT technician.
+- The Claude adapter is tested with a fake client only; a real request (sign-in + credits) has not been run.
+  No F1, latency or cost figures exist for cloud models.
+- The Docker image installs the core dependencies only, so the Claude adapter is not available inside the
+  container (use a local install, or add the `[claude]` extra to the image).
+- Ollama hosts are trusted by name (`localhost`, `ollama`, `host.docker.internal`, `egress.trusted_hosts`).
+- On approval the audit line is written after the Dynamics write; if the audit write failed, the report would be
+  in Dynamics without its audit line.

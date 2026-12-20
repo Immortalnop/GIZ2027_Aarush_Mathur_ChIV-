@@ -22,7 +22,8 @@ from techdoc.pipeline import InputError, approve, propose_not_secret, run_pipeli
 
 st.set_page_config(page_title="TechDoc – Einsatzbericht", page_icon="🛠️", layout="wide")
 
-ADAPTERS = {"Regelbasiert (ohne Modell)": "rule_based", "Ollama (lokal)": "ollama", "Azure OpenAI (Cloud)": "azure"}
+ADAPTERS = {"Regelbasiert (ohne Modell)": "rule_based", "Ollama (lokal)": "ollama", "Claude (Cloud, Anthropic API)": "claude",
+            "Azure OpenAI (Cloud)": "azure", "OpenAI-kompatibel (Cloud/Server)": "openai_compat"}
 COLORS = {"arbeiten": "#dbeafe", "aenderungen": "#fef3c7", "folgeaufgaben": "#dcfce7"}
 
 
@@ -47,6 +48,12 @@ def _cfg() -> dict:
     except ConfigError as exc:
         st.error(f"Konfiguration ungültig: {exc}")
         st.stop()
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _verify(adapter_key: str, described: str) -> tuple[bool, str]:
+    """Live sign-in check for a cloud model, at most every 10 minutes (sends no note data)."""
+    return get_adapter(_cfg(), adapter_key).verify()
 
 
 def _run(note: str, ticket_text: str, adapter_key: str, answers=None) -> None:
@@ -126,6 +133,11 @@ with st.sidebar:
         ticket_in = st.text_area("Ticket-JSON", height=180, key="ticket_custom",
                                  value='{\n  "ticket_id": "T-2026-0001",\n  "kunde": "",\n  "techniker": "",\n  "beschreibung": ""\n}')
     adapter_label = st.selectbox("Modell", list(ADAPTERS), key="adapter")
+    _ad = get_adapter(_cfg(), ADAPTERS[adapter_label])
+    if _ad.leaves_machine:
+        _ok, _why = _verify(ADAPTERS[adapter_label], _ad.describe()) if _ad.available() else (False, "Zugang fehlt")
+        st.caption(f"{_ad.describe()} · verlässt den Rechner: Eingaben vorher geschwärzt und pseudonymisiert, "
+                   "Ausgangsprüfung aktiv" + ("" if _ok else f" · **{_why}** (siehe README)"))
     # simulated Entra ID sign-in: the approver comes from the session, not from a text box
     users = identity.directory(_cfg())
     user_id = st.selectbox("Angemeldet als (Demo, simuliert Entra ID)", list(users), key="user",

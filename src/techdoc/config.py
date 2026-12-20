@@ -41,8 +41,10 @@ DEFAULTS: dict[str, Any] = {
         "deployment_env": "AZURE_OPENAI_DEPLOYMENT",
         "api_version": "2024-10-21",
         "timeout_s": 60,
-        "pseudonymize_personal_data": True,
     },
+    "claude": {"model": "claude-opus-5-5", "effort": "medium", "fallbacks": "default", "max_tokens": 16000,
+               "timeout_s": 120},
+    "egress": {"trusted_hosts": [], "credential_env": [], "pseudonymize_personal_data": None},
     "guardrail": {"llm_check": "uncertain", "llm_check_model": "qwen3:8b", "entropy_min_len": 16,
                   "canary_interval_s": 3600},
     "pipeline": {"max_note_chars": 12000, "max_questions": 3},
@@ -73,7 +75,11 @@ ENV_OVERRIDES = {
     "TECHDOC_QUEUE_DB": ("paths", "queue_db"),
     "TECHDOC_OLLAMA_THINK": ("ollama", "think"),
     "TECHDOC_QUOTE_MODE": ("pipeline", "quote_mode"),
+    "TECHDOC_CLAUDE_MODEL": ("claude", "model"),
+    "TECHDOC_CLAUDE_EFFORT": ("claude", "effort"),
 }
+# config keys that would hold a credential: never in config.yaml, only in the environment
+_SECRET_KEY_NAMES = ("api_key", "apikey", "key", "token", "secret", "password", "passwort", "auth_token")
 
 
 def _merge(base: dict, extra: dict) -> dict:
@@ -93,7 +99,8 @@ class ConfigError(ValueError):
 DYNAMICS_MODES = ("auto", "http", "file")
 # (section, key, type): values that must be numbers / booleans
 _NUMERIC = [("ollama", "timeout_s", float), ("ollama", "temperature", float), ("ollama", "num_ctx", int),
-            ("azure", "timeout_s", float), ("guardrail", "entropy_min_len", int),
+            ("azure", "timeout_s", float), ("claude", "timeout_s", float), ("claude", "max_tokens", int),
+            ("guardrail", "entropy_min_len", int),
             ("pipeline", "max_note_chars", int), ("pipeline", "max_questions", int), ("dynamics", "timeout_s", float)]
 # (section, key, default): on/off switches; "true"/"false"/"ja"/"nein"/1/0 from env overrides are accepted
 _BOOLS = [("pipeline", "suggest_changes", True)]
@@ -150,8 +157,56 @@ def _validate(cfg: dict[str, Any], source: str) -> dict[str, Any]:
         if isinstance(v, bool) or not days >= 1:
             raise ConfigError(f"{source}: retention.{key} muss mindestens 1 Tag sein, nicht {v!r}")
         ret[key] = days
+    _no_credentials(cfg, source)
+    # masking of names, e-mails and phone numbers for every model that leaves the machine; the old place
+    # (azure.pseudonymize_personal_data) is still read so existing config files keep working
+    eg = cfg["egress"]
+    legacy = cfg["azure"].pop("pseudonymize_personal_data", None)
+    v = eg.get("pseudonymize_personal_data")
+    v = legacy if v is None else v
+    if v is None:
+        v = True
+    if not isinstance(v, bool):
+        low = str(v).strip().lower()
+        if low not in _TRUE and low not in _FALSE:
+            raise ConfigError(f"{source}: egress.pseudonymize_personal_data muss true oder false sein, nicht {v!r}")
+        v = low in _TRUE
+    eg["pseudonymize_personal_data"] = v
+    eff = cfg["claude"].get("effort")
+    eff = None if eff in (None, "", False) or str(eff).lower() in ("none", "off") else str(eff).strip().lower()
+    if eff is not None and eff not in ("low", "medium", "high", "xhigh", "max"):
+        raise ConfigError(f"{source}: claude.effort muss low, medium, high, xhigh, max oder off sein, nicht {eff!r}")
+    cfg["claude"]["effort"] = eff
+    hosts = (cfg.get("egress") or {}).get("trusted_hosts") or []
+    if not isinstance(hosts, list) or not all(isinstance(h, str) for h in hosts):
+        raise ConfigError(f"{source}: egress.trusted_hosts muss eine Liste von Hostnamen sein")
+    names = cfg["egress"].get("credential_env") or []
+    if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+        raise ConfigError(f"{source}: egress.credential_env muss eine Liste von Variablennamen sein")
     cfg["adapter"] = str(cfg.get("adapter", "")).strip()
     return cfg
+
+
+def pseudonymize(cfg: dict[str, Any]) -> bool:
+    """Mask personal data before a prompt leaves the machine? (default: yes)"""
+    v = (cfg.get("egress") or {}).get("pseudonymize_personal_data")
+    if v is None:                                   # a hand-built cfg dict, or the old key
+        v = (cfg.get("azure") or {}).get("pseudonymize_personal_data", True)
+    return v is not False
+
+
+def _no_credentials(cfg: dict[str, Any], source: str) -> None:
+    """A key or token written into config.yaml is refused: credentials belong in the environment
+    (or `ant auth login`, a key vault). Names ending in _env hold a variable NAME and are fine."""
+    def walk(node: Any, path: str) -> None:
+        if isinstance(node, dict):
+            for k, v in node.items():
+                name = str(k).lower()
+                if name in _SECRET_KEY_NAMES and v not in (None, ""):
+                    raise ConfigError(f"{source}: {path}{k} enthält offenbar Zugangsdaten – API-Schlüssel und Tokens "
+                                      "gehören in Umgebungsvariablen (z. B. ANTHROPIC_API_KEY), nie in die Konfiguration")
+                walk(v, f"{path}{k}.")
+    walk(cfg, "")
 
 
 def load_config(path: str | Path | None = None, overrides: dict | None = None) -> dict[str, Any]:

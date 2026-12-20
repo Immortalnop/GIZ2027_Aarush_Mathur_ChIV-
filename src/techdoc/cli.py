@@ -68,13 +68,24 @@ def _load_input(case: Optional[str], note: Optional[Path], ticket: Optional[Path
         raise typer.Exit(2) from None
 
 
-def _cfg(adapter: Optional[str]) -> dict:
+MODEL_SECTION = {"ollama": "ollama", "claude": "claude", "anthropic": "claude", "openai_compat": "openai_compat"}
+
+
+def _cfg(adapter: Optional[str], model: Optional[str] = None) -> dict:
     cfg = load_config()
     if adapter:
-        if adapter not in ADAPTER_NAMES and adapter != "regelbasiert":
+        if adapter not in ADAPTER_NAMES and adapter not in ("regelbasiert", "anthropic"):
             raise typer.BadParameter(f"Adapter muss einer von {', '.join(ADAPTER_NAMES)} sein")
         cfg["adapter"] = adapter
+    if model:
+        sec = MODEL_SECTION.get(cfg["adapter"])
+        if sec is None:
+            raise typer.BadParameter(f"--model gilt für ollama, claude und openai_compat, nicht für {cfg['adapter']}")
+        cfg.setdefault(sec, {})["model"] = model
     return cfg
+
+
+MODEL_OPT = typer.Option(None, "--model", "-m", help="Modell für den gewählten Adapter, z. B. qwen3:8b oder claude-sonnet-5-5")
 
 
 def print_draft(d: DraftResult) -> None:
@@ -146,11 +157,12 @@ def bericht_from_texts(d: DraftResult, texts: dict) -> Bericht:
 def run(case: Optional[str] = typer.Argument(None, help="Szenario/Variante, z. B. S07 oder V12"),
         note: Optional[Path] = typer.Option(None, "--note", help="Notiz-Datei (.txt)"),
         ticket: Optional[Path] = typer.Option(None, "--ticket", help="Ticket-Datei (.json)"),
-        adapter: Optional[str] = typer.Option(None, "--adapter", "-a", help="rule_based | ollama | azure | openai_compat"),
+        adapter: Optional[str] = typer.Option(None, "--adapter", "-a", help="rule_based | ollama | claude | azure | openai_compat"),
+        model: Optional[str] = MODEL_OPT,
         as_json: bool = typer.Option(False, "--json", help="Entwurf als JSON ausgeben")) -> None:
     """Entwurf erzeugen (es wird nichts geschrieben)."""
     n, t = _load_input(case, note, ticket)
-    cfg = _cfg(adapter)
+    cfg = _cfg(adapter, model)
     try:
         d = run_pipeline(n, t, get_adapter(cfg), cfg)
     except InputError as exc:
@@ -355,6 +367,7 @@ def approve(case: Optional[str] = typer.Argument(None),
             note: Optional[Path] = typer.Option(None, "--note"),
             ticket: Optional[Path] = typer.Option(None, "--ticket"),
             adapter: Optional[str] = typer.Option(None, "--adapter", "-a"),
+            model: Optional[str] = MODEL_OPT,
             edit: bool = typer.Option(False, "--edit", help="Entwurf im $EDITOR bearbeiten"),
             yes: bool = typer.Option(False, "--yes", "-y", help="Ohne Rückfrage freigeben"),
             user: Optional[str] = typer.Option(None, "--user", "-u",
@@ -363,7 +376,7 @@ def approve(case: Optional[str] = typer.Argument(None),
             add: list[str] = typer.Option([], "--add", help="Zusätzlicher Eintrag 'abschnitt:Text', z. B. 'arbeiten:Outlook-Profil neu angelegt'")) -> None:
     """Entwurf erzeugen, optional bearbeiten, freigeben und an Dynamics (Mock) übertragen."""
     n, t = _load_input(case, note, ticket)
-    cfg = _cfg(adapter)
+    cfg = _cfg(adapter, model)
     try:
         session = identity.require(identity.find_user(user or os.environ.get("TECHDOC_USER", ""), cfg), "approve")
     except identity.NotAllowed as exc:
@@ -408,6 +421,7 @@ def approve(case: Optional[str] = typer.Argument(None),
 
 @app.command("eval")
 def eval_cmd(adapter: Optional[str] = typer.Option(None, "--adapter", "-a"),
+             model: Optional[str] = MODEL_OPT,
              out: Optional[Path] = typer.Option(None, "--out", help="Markdown-Ergebnis, z. B. docs/results.md"),
              variants: bool = typer.Option(True, "--variants/--no-variants"),
              only: Optional[str] = typer.Option(None, "--only", help="z. B. S01,S07"),
@@ -416,7 +430,7 @@ def eval_cmd(adapter: Optional[str] = typer.Option(None, "--adapter", "-a"),
     if case_set != "scenarios" and not is_blind_set(case_set):
         console.print(f"[red]Unbekannter Satz {case_set!r}: scenarios, blind, blind2 …[/red]")
         raise typer.Exit(2)
-    cfg = _cfg(adapter)
+    cfg = _cfg(adapter, model)
     ad = get_adapter(cfg)
     note = ""
     if is_blind_set(case_set):
@@ -512,7 +526,12 @@ def check(smoke: bool = typer.Option(False, "--smoke", help="Kurzer deutscher Te
     for name in ADAPTER_NAMES:
         a = get_adapter(cfg, name)
         avail = a.available()
-        console.print(f"  {name:14} {'[green]verfügbar[/]' if avail else '[yellow]nicht verfügbar[/]'}  {a.describe()}")
+        note = ""
+        if avail and a.is_cloud:
+            # credentials found offline; a free live request shows whether they still work
+            avail, why = a.verify()
+            note = f"  ({why})"
+        console.print(f"  {name:14} {'[green]verfügbar[/]' if avail else '[yellow]nicht verfügbar[/]'}  {a.describe()}{note}")
         if name == cfg["adapter"] and not avail:
             ok = False
     if smoke:

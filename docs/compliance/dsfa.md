@@ -27,7 +27,7 @@ approvals), which could be misused for performance monitoring.
 | Risk | Likelihood / severity before | Measures in the system | After |
 |---|---|---|---|
 | Customer credentials leak into the CRM, logs or a cloud model | high / high | Four detection layers before any model call; fail-closed; second check at approval; server-side check in the write-back; leak tests on every commit (0 of 21 real secrets leaked in the round-2 blind test) | low / high |
-| Personal data sent to a third country | medium / medium | Local model by default; Azure OpenAI only in an EU region; names, e-mails and phone numbers pseudonymised before a cloud call (on by default, `azure.pseudonymize_personal_data`) and the prompt is leak-checked before sending | low / medium |
+| Personal data sent to a third country | medium / medium | Local model by default; Azure OpenAI only in an EU region; names, e-mails and phone numbers pseudonymised before a cloud call (on by default for every model that leaves the machine, `egress.pseudonymize_personal_data`) and the prompt passes the egress gate before sending | low / medium |
 | Model invents work that was not done (incorrect records about a person's work) | medium / medium | Every entry must quote the note; unsupported entries are removed and shown; a human approves every report | low / medium |
 | Performance monitoring of technicians via edit rates or approval counts | medium / high | Audit log holds metadata only; edit rates are reported aggregated, never ranked per person; works agreement (4); retention limits | low / medium |
 | Unauthorised approval | low / medium | Roles (trainees cannot approve); approver taken from the sign-in, not typed; Entra ID in production | low / low |

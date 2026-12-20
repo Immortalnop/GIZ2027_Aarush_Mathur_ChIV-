@@ -97,7 +97,15 @@ class ScriptedAdapter(BaseAdapter):
         return r
 
 
-ADAPTER_FACTORIES = {"rule_based": RuleBasedAdapter, "echo": EchoAdapter, "leaky": LeakyAdapter}
+class CloudEchoAdapter(EchoAdapter):
+    """The echo model behind a cloud API: pseudonymised input, prompt passes the egress gate."""
+
+    name = "cloud_echo"
+    is_cloud = True
+
+
+ADAPTER_FACTORIES = {"rule_based": RuleBasedAdapter, "echo": EchoAdapter, "leaky": LeakyAdapter,
+                     "cloud_echo": CloudEchoAdapter}
 
 
 def case_ids(cases: list[Case]) -> list[str]:

@@ -6,7 +6,7 @@ Not legal advice: an engineering assessment to be confirmed by counsel.
 
 - The IT systems house that uses TechDoc is a **deployer** of an AI system. Whoever puts the
   system on the market under their own name is its **provider**. The language models
-  (Qwen, gpt-oss, GPT on Azure) are general-purpose AI models whose providers carry the GPAI
+  (Qwen, gpt-oss, GPT on Azure, Claude via the Anthropic API) are general-purpose AI models whose providers carry the GPAI
   obligations (Art. 53 ff.), not the user of the model.
 - **Not prohibited** (Art. 5): no manipulation, no social scoring, no emotion recognition at
   work.

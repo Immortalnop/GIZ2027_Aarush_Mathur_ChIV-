@@ -16,10 +16,15 @@ class OllamaAdapter(BaseAdapter):
     name = "ollama"
 
     def __init__(self, url: str = "http://localhost:11434", model: str = "qwen3:8b", timeout_s: float = 180,
-                 temperature: float = 0, num_ctx: int = 8192, think: Any = False) -> None:
+                 temperature: float = 0, num_ctx: int = 8192, think: Any = False, trusted: bool = True) -> None:
         super().__init__()
         self.url, self.model, self.timeout = url.rstrip("/"), model, float(timeout_s)
         self.temperature, self.num_ctx, self.think = temperature, num_ctx, think
+        self.trusted = trusted            # False: the server is not on this machine (egress.is_trusted_url)
+
+    @property
+    def leaves_machine(self) -> bool:
+        return not self.trusted
 
     def describe(self) -> str:
         return f"ollama:{self.model}"

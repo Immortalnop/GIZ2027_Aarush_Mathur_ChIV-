@@ -22,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 azure = ["openai>=1.30"]
+claude = ["anthropic>=1.0"]       # Claude API adapter (API key or `ant auth login`)
 voice = ["faster-whisper>=1.0"]       # optional local dictation (item 19)
 dev = ["pytest>=8", "hypothesis>=6.100"]
 

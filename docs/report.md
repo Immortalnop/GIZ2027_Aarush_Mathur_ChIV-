@@ -34,7 +34,8 @@ note + ticket JSON
   → Grounding checks → removed entries shown to the technician with the reason
   → Exposure response tasks + ≤ 3 Rückfragen
   → Approval UI (edit, restore, answer, approve)
-  → Guardrail pass 3 + fingerprint check → final gate → Dynamics mock (HTTP / outbox) → audit log
+  → Guardrail pass 3 + fingerprint check → egress gate → Dynamics mock (HTTP / outbox) → audit log
+  (the egress gate also stands before every model prompt that leaves the machine)
 ```
 
 A Python package (`src/techdoc`) with a Streamlit UI, a Typer CLI and a FastAPI mock of the Dynamics Web API.
@@ -63,6 +64,7 @@ made only of such tokens and must come through unchanged.
 - Salted fingerprints of every redacted value catch a secret pasted back during editing, even without a keyword.
 - **Fail-closed:** if the scanner raises, the whole text is replaced. All regexes are linear-time.
 - **Canary self-test:** before the first draft and hourly, fresh random secrets in every form must be caught, or drafting stops.
+- **Egress gate:** one checkpoint before every exit (model prompt, Dynamics, outbox, audit log) re-checks layers 1–3, this ticket's fingerprints and the installation's own API keys; it fails closed. Layer 4 reads raw sentences, so it runs only on this machine.
 
 **Exposure response.** A secret in a note is already exposed, so each one adds follow-up tasks: rotate it,
 store it in the password manager, delete the plaintext at the source.
@@ -170,8 +172,8 @@ It found three faults, all fixed and pinned (product names flagged as tokens, a 
 a leak after a very short user name). The remaining login-pair misses are ordinary words (`manager/friend`),
 left on purpose so that `Account admin/user` is not redacted.
 
-**Automated tests:** 1,130 deterministic tests in about a minute, no model (CI). The leakage test runs all
-42 inputs through the rule-based adapter, an *echo* model that copies all input and a *leaky* model that
+**Automated tests:** 1,372 deterministic tests in about a minute, no model (CI). The leakage test runs all
+42 inputs through the rule-based adapter, an *echo* model that copies all input (locally and as a cloud API) and a *leaky* model that
 invents secrets, checking every output channel; a fuzz test adds 1,800 generated cases. `pytest -m llm`
 repeats leak and quality tests against the real model.
 
@@ -188,7 +190,7 @@ The same container image runs on both platforms; only the configuration differs.
 | | Azure (cloud) | Proxmox (on-premises) |
 | --- | --- | --- |
 | Compute | Azure Container Apps (scale to zero) | VM or LXC on the systems house's own cluster |
-| Model | Azure OpenAI, deployment in an EU region (e.g. Sweden Central / Germany West Central) | Ollama or vLLM, qwen3:8b; GPU passthrough (e.g. RTX 4000 Ada 20 GB) |
+| Model | Azure OpenAI in an EU region (e.g. Sweden Central / Germany West Central); Claude or any OpenAI-compatible API via the same adapter interface (`--adapter`, `--model`) | Ollama or vLLM, qwen3:8b; GPU passthrough (e.g. RTX 4000 Ada 20 GB) |
 | Secrets | Azure Key Vault + managed identity (incl. the fingerprint key of the secret register) | Vault / SOPS, env files readable only by the service user |
 | Queue | Azure Service Bus + a Function as worker (same outbox pattern) | SQLite queue as in the prototype, worker as a systemd timer |
 | Scheduled jobs | Container Apps jobs: canary self-test hourly, `purge` nightly, drift weekly → Azure Monitor alert | cron / systemd timers, alert by mail |

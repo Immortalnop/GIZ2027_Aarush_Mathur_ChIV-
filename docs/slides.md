@@ -55,7 +55,7 @@ Plus: automatic “rotate this credential” follow-up tasks · fail-closed · l
 
 - Honest blind test: we froze notes we had never seen, scored once, published the misses, fixed them as general rules, and measured again on a fresh round
 - 99–100 % of 1,527 real vendor default passwords caught after a keyword
-- 1,130 automated tests · metamorphic tests · hallucination “Toner ersetzt” caught and pinned · prompt injection (S10) has no effect
+- 1,372 automated tests · metamorphic tests · hallucination “Toner ersetzt” caught and pinned · prompt injection (S10) has no effect
 
 ---
 
@@ -70,7 +70,7 @@ Plus: automatic “rotate this credential” follow-up tasks · fail-closed · l
 
 Built and tested behind the mock: roles, send queue (20 approvals at once, throttled: all delivered once, 0 leaks), canary self-test, drift alerts, deletion plan · Supply chain: locked + hashed deps, pip-audit, image scan, SBOM
 
-**Recommendation: hybrid** – local by default, Azure as peak fallback. Names pseudonymised before any cloud call.
+**Recommendation: hybrid** – local by default, Azure as peak fallback. The model is one switch (Ollama, Azure, Claude, any OpenAI-compatible API); names pseudonymised and every prompt checked at the egress gate before it leaves.
 EU AI Act Art. 14 (human approval) · DSGVO Art. 5/25/28
 
 ---

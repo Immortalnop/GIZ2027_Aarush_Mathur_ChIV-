@@ -14,9 +14,12 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from . import egress
 from . import segments as seglib
 from .adapters import AdapterError, AdapterUnavailable, BaseAdapter, RuleBasedAdapter
+from .config import pseudonymize
 from .glossary import hits as glossary_hits
+from .guardrail import SecretLeakError
 from .pseudonym import Pseudonymizer
 
 log = logging.getLogger("techdoc.extract")
@@ -149,10 +152,15 @@ class ExtractOutcome:
     manuell_pruefen: bool = False
 
 
-def build_user_prompt(note: str, ticket: dict[str, Any], seg: "seglib.Segments | None" = None) -> str:
+def build_user_prompt(note: str, ticket: dict[str, Any], seg: "seglib.Segments | None" = None, *,
+                      gate_safe: bool = False) -> str:
+    """``gate_safe``: glossary written as "PW steht für Passwort" instead of "PW = Passwort", which the
+    egress gate would read as a labelled password. Used for prompts that leave the machine; the local
+    prompt keeps the wording the benchmarks were measured with."""
     ticket_json = json.dumps(ticket, ensure_ascii=False, indent=1)
     gloss = glossary_hits(note)
-    g = ("\n\nKürzel in der Notiz: " + "; ".join(f"{k} = {v}" for k, v in gloss.items())) if gloss else ""
+    sep = " steht für " if gate_safe else " = "
+    g = ("\n\nKürzel in der Notiz: " + "; ".join(f"{k}{sep}{v}" for k, v in gloss.items())) if gloss else ""
     if seg is None:
         return f"<ticket>\n{ticket_json}\n</ticket>\n\n<notiz>\n{note}\n</notiz>{g}"
     tb = seg.numbered_ticket()
@@ -190,7 +198,8 @@ def _clean(data: ModelOutput) -> dict[str, list[dict[str, str]]]:
     return out
 
 
-def extract(adapter: BaseAdapter, note: str, ticket_for_model: dict[str, Any], cfg: dict[str, Any]) -> ExtractOutcome:
+def extract(adapter: BaseAdapter, note: str, ticket_for_model: dict[str, Any], cfg: dict[str, Any],
+            ctx: Any = None, audit: Any = None) -> ExtractOutcome:
     """Run the adapter. ``note`` and ``ticket_for_model`` must already be redacted and quarantined."""
     if adapter.is_rule_based:
         data = ModelOutput.model_validate(adapter.extract(note, ticket_for_model))  # type: ignore[attr-defined]
@@ -204,7 +213,7 @@ def extract(adapter: BaseAdapter, note: str, ticket_for_model: dict[str, Any], c
 
     pseudo = None
     send_note, send_ticket = note, ticket_for_model
-    if adapter.is_cloud and cfg.get("azure", {}).get("pseudonymize_personal_data", True):
+    if adapter.leaves_machine and pseudonymize(cfg):
         pseudo = Pseudonymizer()
         pseudo.add_known(ticket_for_model.get("kunde", ""), ticket_for_model.get("techniker", ""))
         send_note, send_ticket = pseudo.mask(note), pseudo.mask_obj(ticket_for_model)
@@ -214,15 +223,23 @@ def extract(adapter: BaseAdapter, note: str, ticket_for_model: dict[str, Any], c
     if ids and pseudo:
         masked = seglib.Segments({k: pseudo.mask(v) for k, v in seg.pieces.items()},
                                  [pseudo.mask(ln) for ln in seg.lines])
-        user = build_user_prompt(send_note, send_ticket, masked)
+        user = build_user_prompt(send_note, send_ticket, masked, gate_safe=adapter.leaves_machine)
     else:
-        user = build_user_prompt(send_note, send_ticket, seg)
+        user = build_user_prompt(send_note, send_ticket, seg, gate_safe=adapter.leaves_machine)
     system, schema = (SYSTEM_PROMPT_IDS, SCHEMA_IDS) if ids else (SYSTEM_PROMPT, SCHEMA)
     warnings: list[str] = []
     last_err = ""
     for attempt in (1, 2):
         prompt = user if attempt == 1 else (
             user + f"\n\nDeine letzte Antwort war ungültig ({last_err}). Antworte nur mit gültigem JSON nach dem Schema.")
+        if adapter.leaves_machine:
+            # egress gate: layers 1-2 (+3 for cloud), this ticket's redacted secrets, own credentials
+            try:
+                egress.check_prompt(f"modell:{adapter.describe()}", system + "\n" + prompt, ctx,
+                                    cloud=adapter.is_cloud, audit=audit)
+            except SecretLeakError as exc:
+                warnings.append(f"Nicht an das Modell gesendet: {exc}")
+                break
         try:
             raw = adapter.generate_json(system, prompt, schema)
             data = ModelOutput.model_validate(raw)

@@ -214,8 +214,12 @@ def test_server_rejection_surfaces_as_write_blocked(cfg, tmp_path, monkeypatch):
     app_client = TestClient(create_app(tmp_path / "srv"))
     monkeypatch.setattr(httpx, "post", lambda url, json=None, timeout=None: app_client.post(URL, json=json))
     c = DynamicsClient({"dynamics": {"mode": "http", "url": "http://mock"}}, tmp_path / "o")
-    with pytest.raises(WriteBlocked, match="422"):
+    # the client's egress gate stops it before anything is sent …
+    with pytest.raises(WriteBlocked, match="dynamics-http"):
         c.send(_payload("Passwort: Bypass!Client#1"))
+    # … and the server still rejects it on its own if a client skipped the gate
+    r = app_client.post(URL, json=_payload("Passwort: Bypass!Client#1"))
+    assert r.status_code == 422
     assert "Bypass!Client#1" not in read_all(tmp_path)
 
 

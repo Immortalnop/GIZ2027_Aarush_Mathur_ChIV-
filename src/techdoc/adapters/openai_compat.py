@@ -3,7 +3,7 @@
 - AzureOpenAIAdapter: Azure OpenAI deployment in an EU region (cloud plan)
 - OpenAICompatibleAdapter: any OpenAI-compatible server, e.g. vLLM in a Proxmox VM
 
-Hard rule: the prompt is checked with assert_clean() before it is sent.
+Hard rule: the prompt passes the egress gate (egress.check) before it is sent.
 Sending a secret to an external API counts as a leak, so the call is refused.
 """
 from __future__ import annotations
@@ -13,7 +13,8 @@ from typing import Any
 
 import httpx
 
-from ..guardrail import SecretLeakError, assert_clean
+from .. import egress
+from ..guardrail import SecretLeakError
 from .base import AdapterError, AdapterUnavailable, BaseAdapter
 from .ollama import parse_json_content
 
@@ -43,9 +44,9 @@ class OpenAICompatibleAdapter(BaseAdapter):
     def generate_json(self, system: str, user: str, schema: dict[str, Any]) -> dict[str, Any]:
         prompt = system + "\n" + user
         try:
-            assert_clean(prompt, entropy=True)
+            egress.check_prompt(f"modell:{self.describe()}", prompt)
         except SecretLeakError as exc:
-            raise AdapterError(f"Senden verweigert, Prompt nicht geheimnisfrei: {exc}") from exc
+            raise AdapterError(f"Senden verweigert, Prompt nicht geheimnisfrei: {exc}") from None
         self.last_prompt = prompt
         if not self.available():
             raise AdapterUnavailable("Cloud-Zugangsdaten fehlen (Umgebungsvariablen)")

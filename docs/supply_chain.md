@@ -17,6 +17,9 @@ What runs in the container is exactly what was tested, and every dependency is c
 ## Status (20 Dec 2026)
 
 - 66 packages locked; `pip-audit`: **no known vulnerabilities** (runtime and all extras).
+- Later the same day the optional `[claude]` extra added `anthropic` 2.23 and `docstring-parser` to `uv.lock`
+  (runtime lock `requirements.lock` and the image unchanged); `pip-audit` over all extras re-run: **no known
+  vulnerabilities**.
 - SBOM: CycloneDX 1.6, 53 runtime components.
 - Image built locally with `pip install --require-hashes`; Trivy with the CI settings: **0 fixable
   HIGH/CRITICAL vulnerabilities** (Debian 13.8 base and all Python packages), exit code 0.

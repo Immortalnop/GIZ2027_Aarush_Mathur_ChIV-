@@ -158,7 +158,7 @@ def test_cloud_gets_pseudonymised_input_and_names_come_back(cfg):
 
 
 def test_cloud_pseudonymisation_can_be_disabled(cfg):
-    cfg["azure"]["pseudonymize_personal_data"] = False
+    cfg["egress"]["pseudonymize_personal_data"] = False
     ad = _CloudSpy([GOOD])
     run_pipeline(S02.note, S02.ticket, ad, cfg)
     assert "a.yilmaz@berger-partner.de" in ad.last_prompt

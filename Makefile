@@ -4,8 +4,8 @@ TECHDOC ?= .venv/bin/techdoc
 .PHONY: setup test test-llm eval eval-llm ui serve variants smoke demo datasets benchmark load-test lock audit sbom clean
 
 setup:            ## create venv and install (uses uv if present, else venv+pip)
-	@command -v uv >/dev/null && uv sync --locked --extra dev --extra azure \
-	  || (python3 -m venv .venv && $(PY) -m pip install -e ".[dev,azure]")
+	@command -v uv >/dev/null && uv sync --locked --extra dev --extra azure --extra claude \
+	  || (python3 -m venv .venv && $(PY) -m pip install -e ".[dev,azure,claude]")
 
 test:             ## full suite, no model needed (rule-based + fakes)
 	$(PY) -m pytest

@@ -22,14 +22,14 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from . import billing, canary, changes, grounding, identity, questions, secret_registry
+from . import billing, canary, changes, egress, grounding, identity, questions, secret_registry
 from .adapters import BaseAdapter, get_adapter
 from .config import load_config, resolve_path
 from .edits import ParsedEdit, parse_edit
 from .dynamics import DynamicsClient, WriteBlocked, append_audit, build_payload, workorder_id
 from .outbox_queue import OutboxQueue, queue_path
 from .extract import extract
-from .guardrail import RedactionContext, SecretLeakError, assert_clean, scan_and_redact, scan_obj
+from .guardrail import RedactionContext, SecretLeakError, scan_and_redact, scan_obj
 from .guardrail import llm_check as l4
 from .injection import quarantine, quarantine_obj
 from .models import (SECTIONS, ApprovalResult, Bericht, DraftResult, Eintrag, Finding, Herkunft, Rueckfrage,
@@ -62,6 +62,13 @@ EXPOSURE_TASKS: dict[str, str] = {
     "HOCH_ENTROPIE": "Entfernte Zeichenfolge prüfen: falls Schlüssel/Passwort, bitte rotieren",
 }
 SOURCE_CLEANUP_TASK = "Klartext-Geheimnis im Quellsystem (Ticket/Notiz-App) löschen"
+
+
+def _audit_path(cfg: dict[str, Any]) -> Any:
+    try:
+        return resolve_path(cfg, "audit_log")
+    except (KeyError, TypeError):
+        return None
 
 
 def _ticket_text(obj: Any) -> str:
@@ -135,6 +142,10 @@ def run_pipeline(note: str | None, ticket: dict[str, Any] | Ticket, adapter: Bas
     llm_check = None
     l4_mode = l4.mode_of(gcfg.get("llm_check", "off"))
     l4_down = False
+    l4_remote = False
+    if l4_mode != "off" and not egress.is_trusted_url(cfg["ollama"]["url"], cfg):
+        # layer 4 reads unredacted sentences: it only ever runs on this machine (or a listed host)
+        l4_remote, l4_mode = True, "off"
     if l4_mode != "off":
         if l4.reachable(cfg["ollama"]["url"]):
             llm_check = l4.make_llm_check(cfg["ollama"]["url"], gcfg.get("llm_check_model", "qwen3:8b"),
@@ -148,6 +159,10 @@ def run_pipeline(note: str | None, ticket: dict[str, Any] | Ticket, adapter: Bas
     if ctx.allowlisted:
         ctx.warnings.append(f"{ctx.allowlisted} Zeichenfolge(n) nicht geschwärzt: von der Teamleitung für diesen Kunden "
                             "als „kein Geheimnis“ freigegeben")
+    if l4_remote:
+        ctx.warnings.append("Schicht 4 (lokales Modell) nicht ausgeführt: der Ollama-Server liegt nicht auf diesem "
+                            "Rechner und steht nicht unter egress.trusted_hosts – ungeschwärzte Sätze verlassen "
+                            "den Rechner nie")
     if l4_down and (l4.candidate_sentences(red_note) or l4.candidate_sentences(json.dumps(red_ticket, ensure_ascii=False))):
         ctx.warnings.append("Schicht 4 (lokales Modell) nicht erreichbar: Sätze mit Zugangsdaten-Begriffen ohne "
                             "Fund wurden nicht zusätzlich geprüft – bitte bei der Freigabe darauf achten")
@@ -175,7 +190,7 @@ def run_pipeline(note: str | None, ticket: dict[str, Any] | Ticket, adapter: Bas
         warnings.append(f"Prompt-Injection-Verdacht: {len(injections)} Satz/Sätze isoliert und nicht an das Modell gegeben")
 
     # ---- extraction
-    outcome = extract(adapter, q_note, q_ticket, cfg)
+    outcome = extract(adapter, q_note, q_ticket, cfg, ctx=ctx, audit=_audit_path(cfg))
     warnings += outcome.warnings
     manuell = manuell or outcome.manuell_pruefen
     bericht = Bericht(ticket_id=tk.ticket_id, kunde=tk.kunde, techniker=tk.techniker,
@@ -354,7 +369,7 @@ def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, 
                             abrechnung=billing.assess(final, draft.redacted_note))   # on the report as approved
     blob = json.dumps(payload, ensure_ascii=False)
     try:
-        assert_clean(blob, ctx=ctx)
+        egress.check("dynamics", payload, ctx, audit=_audit_path(cfg))
     except SecretLeakError as exc:
         raise WriteBlocked(f"Abschlussprüfung: {exc}") from None
 
