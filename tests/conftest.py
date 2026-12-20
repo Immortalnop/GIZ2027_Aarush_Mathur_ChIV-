@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,12 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+# layer 4 calls a running local model; the fast suite must never depend on one (tests that
+# exercise layer 4 use a fake model). `pytest -m llm` sets its own config.
+os.environ.setdefault("TECHDOC_LLM_CHECK", "off")
+# reuse detection on for the whole suite, so the zero-leak tests also read the registry file
+# (a test-only key, invented, never used anywhere else)
+os.environ.setdefault("TECHDOC_FINGERPRINT_KEY", "test-only-key-0123456789abcdefghijklmnop")
 
 from techdoc.adapters import BaseAdapter, RuleBasedAdapter  # noqa: E402
 from techdoc.config import load_config  # noqa: E402
@@ -31,8 +38,12 @@ def cfg(tmp_path: Path) -> dict[str, Any]:
 
 
 def read_all(tmp_path: Path) -> str:
-    """Every file written under tmp_path (outbox, history, audit log)."""
-    return "\n".join(p.read_text(encoding="utf-8") for p in tmp_path.rglob("*") if p.is_file())
+    """Every file written under tmp_path (outbox, history, audit log, send queue).
+
+    Read as raw bytes: the SQLite queue is binary, and a secret in any page of it (even a
+    freed one) must still be found, so nothing is parsed, only decoded leniently.
+    """
+    return "\n".join(p.read_bytes().decode("utf-8", errors="replace") for p in tmp_path.rglob("*") if p.is_file())
 
 
 def leaked(secret: str, blob: str) -> bool:

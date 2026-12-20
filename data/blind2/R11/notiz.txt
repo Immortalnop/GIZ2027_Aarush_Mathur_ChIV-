@@ -1,0 +1,6 @@
+zutrittskontrollsystem bei fitnesstudio druckt neue karte nicht aus
+fehler: cardreader: kein card in slot
+probiert reset des readers, nichts
+schrieb auf flash: pwd: 7y8B$Rz3
+wieder holte mir die scheibe, probiert, kein output
+melde bei next check

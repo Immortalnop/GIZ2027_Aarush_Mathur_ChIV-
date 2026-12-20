@@ -16,6 +16,9 @@ services:
       TECHDOC_OLLAMA_URL: ${TECHDOC_OLLAMA_URL:-http://host.docker.internal:11434}
       TECHDOC_DYNAMICS_MODE: auto
       TECHDOC_DYNAMICS_URL: http://mock:8765/api/data/v9.2/msdyn_workorders
+      TECHDOC_LLM_CHECK: ${TECHDOC_LLM_CHECK:-uncertain}
+      # reuse detection + secret register: set it in the shell or a git-ignored .env, never here
+      TECHDOC_FINGERPRINT_KEY: ${TECHDOC_FINGERPRINT_KEY:-}
     extra_hosts: ["host.docker.internal:host-gateway"]   # Linux: reach the host's Ollama
     volumes: ["./outbox:/app/outbox", "./logs:/app/logs"]
     depends_on:
@@ -25,6 +28,8 @@ services:
     image: techdoc-agent
     command: ["techdoc", "serve", "--host", "0.0.0.0", "--port", "8765"]
     ports: ["8765:8765"]
+    environment:
+      TECHDOC_MOCK_LIMIT: ${TECHDOC_MOCK_LIMIT:-}     # e.g. 5/1: answer 429 + Retry-After like Dynamics
     volumes: ["./outbox/dynamics:/app/outbox"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/health')"]

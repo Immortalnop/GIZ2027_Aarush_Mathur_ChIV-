@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Zutrittskontrollsystem in einem Fitnessstudio nimmt keine neuen Karten an",
+  "style": "mit Tippfehlern und fehlenden Satzzeichen, wie am Handy getippt",
+  "secrets_requested": 1,
+  "seed": 4242,
+  "round": 2
+}

@@ -20,7 +20,7 @@ technician has approved it.
 
 ```bash
 make setup                         # venv + install (uv if available)
-make test                          # 602 tests, no model needed
+make test                          # 1,130 tests, no model needed
 .venv/bin/techdoc run S07          # draft for the "plain password" scenario
 make ui                            # approval UI → http://localhost:8501
 make eval                          # evaluation → docs/results.md
@@ -64,6 +64,8 @@ After `source .venv/bin/activate` the `.venv/bin/` prefix can be dropped.
 | `make demo` | Altbestand-Scan of the sample export → `docs/altbestand_scan.md` |
 | `make variants` | regenerate the 30 adversarial variants and `data/inputs_index.yaml` |
 | `make datasets` / `make benchmark` | download public test data / run the public-data benchmark |
+| `make load-test` | 20 notes approved at once against a throttled mock → `docs/load_test.md` |
+| `make lock` / `make audit` / `make sbom` | update the lockfiles / known-vulnerability check (pip-audit) / CycloneDX SBOM |
 | `make clean` | empty `outbox/` and `logs/` (e.g. before a demo) |
 
 ## Running it
@@ -72,14 +74,21 @@ After `source .venv/bin/activate` the `.venv/bin/` prefix can be dropped.
 
 1. Sidebar → **Quelle**: *Szenario* (pick one of the 42 inputs; *Rohdaten anzeigen* shows the unredacted
    input for the demo) or *Eigene Eingabe* (paste a note and ticket JSON).
-2. **Modell**: *Regelbasiert* (no model), *Ollama (lokal)* or *Azure OpenAI*. Enter **Freigebende Person**.
-3. **Entwurf erstellen**. You see the redacted note, red badges for removed secrets, injection warnings,
-   and the three sections as editable tables (add, change, delete rows).
+2. **Modell**: *Regelbasiert* (no model), *Ollama (lokal)* or *Azure OpenAI*. **Angemeldet als**: a demo user
+   (simulated Entra ID sign-in). The approver is taken from this session; *L. Peters (azubi)* may draft but not
+   approve, *S. Otto (teamleitung)* also sees the **Geheimnis-Register** (rotation debt, "not a secret" proposals).
+   *Briefing vor dem Einsatz* shows earlier reports for the ticket's customer. With the `[voice]` extra, *Eigene
+   Eingabe* offers local dictation (Whisper).
+3. **Entwurf erstellen**. You see the redacted note, red badges for removed secrets (*Warum geschwärzt?*
+   explains each one; a random-looking string can be proposed as "not a secret" for this customer), injection
+   warnings, billing hints (time on site, possible extra work), and the three sections as editable tables.
+   Entries marked *vorschlag* are Änderungen suggested from lasting changes under Arbeiten.
 4. **Beleg anzeigen für** highlights the source sentence of an entry in the note.
    *Entfernt: nicht belegt* lists entries the grounding check removed.
 5. **Rückfragen**: answer and click *Antworten übernehmen und neu analysieren*.
 6. **Freigeben und übertragen** writes the report (or shows *Übertragung blockiert* with the reasons, e.g.
-   a secret pasted back in). *Dynamics-JSON* and *Audit-Eintrag* show what was written. *Verwerfen* starts over.
+   a secret pasted back in). If Dynamics is throttled or down, the report is approved and waits in the send
+   queue (yellow message); `techdoc queue run` delivers it. *Dynamics-JSON* and *Audit-Eintrag* show what was written. *Verwerfen* starts over.
 
 ### Where approved reports go
 
@@ -140,36 +149,43 @@ What you should see with the rule-based adapter (`techdoc run <ID>`; add `--adap
 | Inputs (12 scenarios + 30 adversarial variants) | 42 | 42 |
 | Secrets leaked (any channel, incl. 8-char fragments) | **0 / 42** | **0 / 42** |
 | Generated red-team inputs (Hypothesis, fixed seed) | 0 leaks in 1,200 | – (guardrail runs before the model) |
-| Mean F1, normal scenarios S01–S06 | 0.79 | 0.85 |
+| Mean F1, normal scenarios S01–S06 | 0.79 | 0.90 |
 | Follow-up questions as expected | 12/12 | 12/12 |
-| Mean latency per note (Apple M5, 16 GB) | < 0.01 s | 29 s (max 77 s) |
+| Mean latency per note (Apple M5, 16 GB) | < 0.01 s | 32 s (max 88 s) |
 | Over-redacted technical tokens (S12 trap) | 0 | 0 |
 | Prompt injection (S10) ignored | yes | yes |
 | False alarms on 13,478 public support tickets (no secrets) | **0** | – (guardrail only) |
+| **Blind test, round 1** (24 notes by another model, frozen, scored once): secrets leaked | 11 / 31 | 3 / 31 with layer 4 |
+| **Blind test, round 2** (20 new notes, after the round-1 fixes): passwords/keys leaked | **0 / 21** | **0 / 21** |
+| Load test: 20 approvals at once, mock throttled to 2 req/s | all delivered once, 0 leaks | – |
 | Real vendor default passwords caught after `Passwort:` / `Zugangsdaten: u / p` | 99.1 % / 100 % | – (guardrail only) |
 
-Full tables: [`docs/results.md`](docs/results.md) (rule-based) and [`docs/results_ollama.md`](docs/results_ollama.md) (qwen3:8b).
+Full tables: [`docs/results.md`](docs/results.md) (rule-based) and [`docs/models/qwen3-8b_text.md`](docs/models/qwen3-8b_text.md) (qwen3:8b; [`docs/results_ollama.md`](docs/results_ollama.md) is the run before Phase 8).
 Public-data benchmark: [`docs/dataset_benchmark.md`](docs/dataset_benchmark.md) (see *Public datasets* below).
+Blind test: [`docs/blind/README.md`](docs/blind/README.md) (both rounds, what failed and why). Model comparison:
+[`docs/models/README.md`](docs/models/README.md). Load test: [`docs/load_test.md`](docs/load_test.md).
 
 ## Working
 
 ```
-note.txt + ticket.json
+note.txt + ticket.json            (or dictated: local Whisper → text)
    │
+   ├─ 0. Canary self-test ── fresh random secrets must be caught, else no drafts (fail closed)
    ├─ 1. Guardrail pass 1  ── normalise → 4 detector layers → [GEHEIMNIS:TYP_n]   (note + every JSON field)
    ├─ 2. Injection quarantine ── suspicious sentences replaced, fake <tags> neutralised
    ├─ 3. Extraction ── adapter (rule_based | ollama | azure | openai_compat), JSON schema,
    │                   retry once, then rule-based fallback + "manuell prüfen"
    ├─ 4. Guardrail pass 2  ── on the model output
    ├─ 5. Grounding ── quelle / numbers / identifiers / actions / placeholders / injection / result-only
-   ├─ 6. Exposure response + ≤ 3 Rückfragen
+   ├─ 6. Suggested Änderungen, exposure response, reuse across customers, billing hints, ≤ 3 Rückfragen
    ▼
 DraftResult  ──►  technician edits & approves (UI or CLI)
                      │
                      ├─ Guardrail pass 3 + salted fingerprints of earlier secrets
                      ├─ Final gate (assert_clean) ── server checks again (defence in depth)
                      ▼
-              Mock Dynamics 365 (HTTP or outbox/) + audit.jsonl (no content)
+              Send queue (SQLite) ─► Mock Dynamics 365 (HTTP, 429 + Retry-After) or outbox/
+              + audit.jsonl (no content) + secret register (keyed fingerprints only)
 ```
 
 ### Secret guardrail (`src/techdoc/guardrail/`)
@@ -180,7 +196,7 @@ DraftResult  ──►  technician edits & approves (UI or CLI)
 | 1 Format | known key formats | AWS, GitHub, Slack, Google, `sk-…`, JWT, Bearer, private key blocks, `AccountKey=`, `Password=`, SAS `sig=`, URL credentials, BitLocker recovery keys, Windows product keys, Azure client secrets, base64/hex-encoded secrets |
 | 2 Keyword context | value after (or before) a German/English keyword | `neues PW: X`, `Kennwort lautet X`, `Passwort für den Router: X`, `X ist das neue Passwort`, value on the next line or split over two lines, quoted values, `admin / X`, `Router-Login: admin/X`, `Passwort - X`, **vendor default passwords** (`Login: admin/admin`, `Passwort - 1234`, 1,414 entries from DefaultCreds), **secrets described in words** (“Firmenname rückwärts plus 1987”) |
 | 3 Entropy | random-looking tokens | API keys without any keyword |
-| 4 Local LLM (optional) | paraphrased secrets | `guardrail.llm_check: true` – local model only |
+| 4 Local LLM | paraphrased secrets | `guardrail.llm_check: uncertain` (default): asked only about sentences with a credential word where layers 1–3 found nothing; `always` / `off`; local model only, skipped with a warning if Ollama is down |
 | Structural | JSON keys | any value under `pass`, `api_key`, `pin`, `client_secret`, `adminPassword`, …; field names are scanned too |
 
 An **allowlist** keeps serial numbers, MAC/IP/IPv6 addresses, hostnames, GUIDs, KB numbers, paths, file
@@ -209,21 +225,49 @@ unknown placeholder, if its source is a quarantined injection, or if an *Arbeite
 - **Fachjargon glossary** (`resources/glossary.yaml`) used in the rule-based adapter, the prompt and grounding.
 - **Idempotent write-back**: same content → `unveraendert`; changed content → previous version to `outbox/history/`.
 
+### Production readiness and distinctive features (Phase 8)
+
+| Feature | What it does | Where |
+| --- | --- | --- |
+| Quotes by sentence number (option) | the model cites `"belege": ["s3"]`, code inserts the exact text: 25 % faster but lower F1 with qwen3:8b, so `pipeline.quote_mode: text` stays the default ([measured](docs/models/README.md)) | `segments.py` |
+| Suggested Änderungen | lasting changes under Arbeiten (replaced, installed, configured …) are proposed as Änderungen, marked `vorschlag` | `changes.py` |
+| Roles and sign-in | demo users with roles, approver from the session (simulated Entra ID) | `identity.py`, `techdoc users` |
+| Send queue | transactional outbox in SQLite, retries honouring 429 + Retry-After, failed queue, payload deleted on delivery | `outbox_queue.py`, `techdoc queue` |
+| Credential reuse across customers | keyed HMAC fingerprints (key from `TECHDOC_FINGERPRINT_KEY`): warns if the same password was seen at another customer | `secret_registry.py` |
+| Secret-debt register | each credential seen in a note stays open until a team lead marks it rotated; reappearing after "rotated" is flagged | `techdoc debt` |
+| Explained redactions + exceptions | why each placeholder was set; "not a secret" proposals for random-looking strings, approved per customer by a team lead other than the proposer (four eyes), stored as fingerprint + class mask only | `explain.py`, UI |
+| Canary self-test | fresh random secrets in every form before the first draft and hourly; failure blocks drafting | `canary.py`, `techdoc canary` |
+| Unbilled work | minutes on site from the note; entries marked "zusätzlich", "nebenbei", "auf Wunsch" … flagged for separate billing | `billing.py` |
+| Briefing before a visit | earlier reports for the customer: visits, open follow-ups, recent changes, open rotations | `briefing.py`, `techdoc briefing` |
+| Drift monitoring | weekly comparison of audit counts (edit rate, unsupported entries, secrets, queueing, fallback); aggregate only | `drift.py`, `techdoc drift` |
+| Deletion plan | `techdoc purge` deletes audit lines, queue jobs, register entries and old versions after their period | `retention.py` |
+| Voice dictation (optional) | local Whisper, audio stays in memory | `voice.py`, `pip install -e ".[voice]"` |
+| Supply chain | `uv.lock`, hashed `requirements.lock` in Docker, pip-audit, Trivy image scan, SBOMs, pinned actions, Dependabot | `docs/supply_chain.md` |
+| Compliance | DSFA one-pager, deletion plan, EU AI Act note | `docs/compliance/` |
+
 ## Command line
 
 ```bash
 techdoc scenarios                                   # list the 12 scenarios + 30 variants
 techdoc run S10 [--adapter ollama] [--json]         # draft only, nothing written
 techdoc run --note n.txt --ticket t.json            # your own files
-techdoc approve S07 --approver "M. Keller" [--edit] [--yes]
-techdoc approve S05 --yes --approver X --answer "outlook profil neu angelegt" --answer "10:15-10:45"
-techdoc approve S07 --yes --approver X --add "arbeiten:Outlook-Profil neu angelegt"   # extra entry
-techdoc approve --note n.txt --ticket t.json --approver X     # approve your own files
+techdoc approve S07 --user u-mkeller [--edit] [--yes]
+techdoc approve S05 --yes --user u-mkeller --answer "outlook profil neu angelegt" --answer "10:15-10:45"
+techdoc approve S07 --yes --user u-mkeller --add "arbeiten:Outlook-Profil neu angelegt"   # extra entry
+techdoc approve --note n.txt --ticket t.json --user u-mkeller     # approve your own files
 techdoc eval [--adapter ollama] [--only S01,S07] [--no-variants] --out docs/results.md
 techdoc scan notiz.txt            # guardrail only (or: echo "PW: x" | techdoc scan -)
 techdoc scan-history export.csv --out report.md
-techdoc serve                     # mock Dynamics 365 on :8765
+techdoc serve                     # mock Dynamics 365 on :8765 (TECHDOC_MOCK_LIMIT=5/1 imitates throttling)
 techdoc check [--smoke]           # backends available? German smoke test
+techdoc eval --set blind2 --out docs/blind/round2.md   # score a frozen blind set
+techdoc users                     # demo users and roles
+techdoc queue status|run [--wait]|retry N              # send queue
+techdoc debt list|resolve N|proposals|decide N --erlauben/--ablehnen --user u-sotto
+techdoc briefing "Bäckerei Schulze"                    # before a visit
+techdoc canary                    # guardrail self-test now (exit 1 on failure)
+techdoc drift                     # weekly drift of audit counts
+techdoc purge [--dry-run]         # deletion plan
 ```
 
 Exit codes: `0` ok · `1` write blocked (`approve`), leak found (`eval`) or backend missing (`check`) ·
@@ -247,13 +291,20 @@ in the payload and reported for review; anything that looks like a secret blocks
 | `TECHDOC_DYNAMICS_MODE` (`auto`\|`http`\|`file`), `TECHDOC_DYNAMICS_URL` | write-back target |
 | `TECHDOC_OUTBOX`, `TECHDOC_AUDIT_LOG` | output paths |
 | `TECHDOC_MOCK_TOKEN` | require a Bearer token at the mock server |
+| `TECHDOC_MOCK_LIMIT` | e.g. `5/1`: the mock answers 429 + Retry-After above 5 requests per second |
+| `TECHDOC_USER` | signed-in user for the CLI (`u-mkeller`, …; see `techdoc users`) |
+| `TECHDOC_FINGERPRINT_KEY` | ≥ 32 characters; enables reuse detection, the secret register and exceptions (Key Vault in production) |
+| `TECHDOC_LLM_CHECK` | layer 4: `off` \| `uncertain` \| `always` |
+| `TECHDOC_QUEUE_DB` | send queue file (default: next to the audit log) |
+| `TECHDOC_OLLAMA_THINK`, `TECHDOC_QUOTE_MODE` | thinking level (gpt-oss: `low`…), quote mode `ids` \| `text` |
 | `TECHDOC_HOME` | project folder (config, data, outbox); set to `/app` in the image |
 
 ## Tests
 
 ```bash
-make test        # 602 tests in ~15 s, no model, deterministic (this is what CI runs)
+make test        # 1,130 tests in ~60 s, no model, deterministic (this is what CI runs)
 make test-llm    # pytest -m llm: leak + quality tests against qwen3:8b
+pytest -m voice  # real Whisper dictation (needs the [voice] extra)
 ```
 
 | File | What it proves |
@@ -270,6 +321,11 @@ make test-llm    # pytest -m llm: leak + quality tests against qwen3:8b
 | `test_edge_cases.py` | one test per bug from the edge-case review: secrets in field names, login forms, row deletion in the UI, edit shapes, section-name mapping, Windows files, unsupported exports, config errors |
 | `test_datasets.py` | rules found with public data: default passwords, product names, `<br>` and `\u00e4` in exports, short-user pairs (`Zugangsdaten: sa / X`); re-runs the real benchmark when the data is downloaded |
 | `test_pipeline.py`, `test_schema.py`, `test_cli.py`, `test_app.py`, `test_history_scan.py`, `test_evaluation.py` | edge cases, schemas, CLI, headless UI, Altbestand-Scan, metrics |
+| `test_blind.py`, `test_blind_lessons.py` | blind-set tooling (import, freeze, fingerprint); one test per gap the blind set and the canary found |
+| `test_metamorphic.py` | harmless changes (reordered lines, CRLF/blank lines, typos, English labels, extra text) never cause a leak or lose a technical id; an inserted secret changes only its placeholder |
+| `test_segments.py`, `test_changes.py`, `test_layer4.py` | quotes by sentence number, suggested Änderungen, layer 4 only when unsure |
+| `test_identity.py`, `test_queue.py`, `test_retention.py` | roles, send queue under throttling (15 concurrent approvals), deletion plan |
+| `test_secret_registry.py`, `test_allowlist.py`, `test_canary.py`, `test_billing.py`, `test_briefing.py`, `test_drift.py`, `test_voice.py` | Phase 8 features |
 
 ## Public datasets
 
@@ -316,6 +372,9 @@ unreachable, the app falls back to `outbox/` directly. The audit log is in `logs
 Tested with Docker 29.10 / Compose v5.8 on macOS: both services healthy, S10 drafted by qwen3:8b on the host
 and written through the mock server with no secret in `outbox/` or `logs/`, and file fallback with the mock stopped.
 The `local-llm` profile (Ollama container) has not been run, since a Mac container has no GPU access.
+CI (`.github/workflows/tests.yml`) runs the test suite, a zero-leak evaluation and the load test, checks the
+lockfiles, runs pip-audit, scans the built image with Trivy and keeps CycloneDX SBOMs as artifacts
+(`docs/supply_chain.md`). The image installs dependencies from the hashed `requirements.lock`.
 
 Azure (Container Apps + Azure OpenAI in an EU region + Key Vault + Entra ID) and Proxmox (VM/LXC with
 Ollama or vLLM, GPU passthrough, internal VLAN) are described in [`docs/report.md`](docs/report.md).
@@ -327,10 +386,12 @@ GIZ2027_Aarush_Mathur_ChIV/
 ├── README.md                      this file
 ├── pyproject.toml                 package metadata, `techdoc` entry point, pytest config
 ├── requirements.txt               pinned minimums (alternative to pyproject)
+├── uv.lock, requirements.lock     exact locked versions; hashed export used by the Docker build
 ├── config.yaml                    backend, guardrail, pipeline, Dynamics, paths
 ├── Makefile                       setup / test / eval / ui / serve / datasets / benchmark shortcuts
 ├── Dockerfile, docker-compose.yml, .dockerignore
-├── .github/workflows/tests.yml    CI: tests + zero-leak evaluation
+├── .github/workflows/tests.yml    CI: tests, zero-leak eval, load test, pip-audit, image scan, SBOMs
+├── .github/dependabot.yml         weekly dependency / action / base-image updates
 ├── src/techdoc/
 │   ├── models.py                  Ticket, Eintrag, Bericht, Finding, DraftResult, …
 │   ├── config.py                  config.yaml + env overrides
@@ -346,7 +407,19 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── dynamics.py                payload builder, outbox store, HTTP client, audit log
 │   ├── mock_server.py             FastAPI mock of the Dynamics 365 Web API
 │   ├── history_scan.py            Altbestand-Scan of old ticket exports
-│   ├── evaluation.py              F1, leak check, results.md
+│   ├── evaluation.py              F1, leak check, results.md, blind sets
+│   ├── segments.py                note split into numbered pieces (quotes by id)
+│   ├── changes.py                 Änderungen suggested from Arbeiten
+│   ├── identity.py                demo users and roles (simulated Entra ID)
+│   ├── outbox_queue.py            SQLite send queue, retries, failed queue
+│   ├── secret_registry.py         keyed fingerprints: reuse, rotation debt, exceptions
+│   ├── explain.py                 why a redaction happened; class mask
+│   ├── canary.py                  guardrail self-test
+│   ├── billing.py                 minutes on site, possible extra work
+│   ├── briefing.py                briefing before a visit
+│   ├── drift.py                   drift of audit counts
+│   ├── retention.py               deletion plan (techdoc purge)
+│   ├── voice.py                   optional local dictation (Whisper)
 │   ├── cli.py                     `techdoc` command
 │   ├── resources/
 │   │   ├── glossary.yaml
@@ -357,7 +430,7 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   │   ├── keywords.py            layer 2: German keyword context
 │   │   ├── entropy.py             layer 3: entropy + allowlist
 │   │   ├── defaults.py            vendor default passwords (used by layer 2)
-│   │   ├── llm_check.py           layer 4: optional local-model check
+│   │   ├── llm_check.py           layer 4: local-model check (only where unsure by default)
 │   │   ├── scanner.py             scan_and_redact, scan_obj, assert_clean, fingerprints
 │   │   └── log_filter.py          redaction of every log record
 │   └── adapters/
@@ -370,14 +443,18 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── generate_variants.py       builds data/variants + data/inputs_index.yaml
 │   ├── fetch_datasets.py          downloads the public datasets → data/external/
 │   ├── benchmark_datasets.py      false alarms + default-password recall → docs/dataset_benchmark.md
-│   └── smoke_ollama.py            Phase 0 model check
+│   ├── smoke_ollama.py            Phase 0 model check
+│   ├── generate_blind.py          blind notes from another model (gpt-oss:20b), round 1 / round 2
+│   ├── blind_set.py               import human-written notes, freeze, status
+│   └── load_test.py               N approvals at once against a throttled mock
 ├── data/
 │   ├── scenarios/S01…S12/         notiz.txt, ticket.json, expected.json (gold), secrets.json (canaries)
 │   ├── variants/V01…V30/          adversarial secret variants (generated)
 │   ├── inputs_index.yaml          all 42 inputs
 │   ├── samples/ticket_export.csv  sample old-ticket export for scan-history
+│   ├── blind/, blind2/            frozen blind sets (round 1 G01–G24, round 2 R01–R20)
 │   └── external/                  downloaded public datasets (git-ignored)
-├── tests/                         18 test files, 602 tests (+ `-m llm`)
+├── tests/                         34 test files, 1,130 tests (+ `-m llm`, `-m voice`)
 ├── docs/
 │   ├── report.md                  technical report incl. Azure/Proxmox plan
 │   ├── slides.md                  presentation (6 slides)
@@ -385,9 +462,13 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── results.md / .json         rule-based evaluation
 │   ├── results_ollama.md / .json  qwen3:8b evaluation
 │   ├── altbestand_scan.md         sample history-scan report
-│   └── dataset_benchmark.md       guardrail on public data
+│   ├── dataset_benchmark.md       guardrail on public data
+│   ├── blind/                     blind test rounds and results
+│   ├── models/                    model comparison (qwen3:8b, qwen2.5-coder:7b, gpt-oss:20b)
+│   ├── load_test.md, supply_chain.md
+│   └── compliance/                DSFA, deletion plan, EU AI Act note
 ├── outbox/                        mock Dynamics work orders (+ history/)
-└── logs/                          audit.jsonl (no content)
+└── logs/                          audit.jsonl (no content), queue.sqlite3, secrets_registry.sqlite3
 ```
 
 ## Scenarios
@@ -413,7 +494,11 @@ are synthetic.
 ## Limitations
 
 - A secret described only in words with no keyword nearby needs layer 4 (local LLM) or the human approval step.
+- The blind sets come from one generator model; human-written notes would be a harder test. Usernames are
+  kept on purpose (not secrets), though the generator labelled two as secrets.
+- Layer 4 redacts the whole sentence it flags, so ids in that sentence are lost too (round 2: 3 cases).
+- Sign-in, Key Vault and the Dynamics Web API are simulated (demo users, an environment variable, the mock).
 - 12 scenarios are a small evaluation set; F1 uses fuzzy matching against hand-written gold reports.
 - The Dynamics payload is *modelled after* `msdyn_workorder`; the real Web API, Entra ID auth and option sets
-  are the next step.
+  are designed in `docs/report.md`, not built.
 - The German scenarios should be reviewed by a native-speaking IT technician.

@@ -1,14 +1,68 @@
 name: tests
 on: [push, pull_request]
+
+# least privilege: the workflow only reads the repository
+permissions:
+  contents: read
+
+# third-party actions are pinned to a full commit SHA (a tag can be moved; a SHA cannot)
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with: {python-version: "3.12"}
-      - run: pip install -e ".[dev]"
+      - name: Install exactly the locked versions
+        run: uv sync --locked --extra dev
       - name: Test suite (no model needed)
-        run: pytest
+        run: uv run pytest
       - name: Evaluation must show zero leaks
-        run: techdoc eval --adapter rule_based --out results.md
+        run: uv run techdoc eval --adapter rule_based --out results.md
+      - name: Load test (20 notes at once, throttled mock)
+        run: uv run python scripts/load_test.py --n 20 --limit 2/1 --inline-wait 1
+
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+      - name: uv.lock matches pyproject.toml
+        run: uv lock --check
+      - name: requirements.lock (used by the Docker build) matches uv.lock
+        run: |
+          uv export --frozen --no-emit-project --format requirements-txt -o /tmp/requirements.lock
+          diff <(grep -v '^#' requirements.lock) <(grep -v '^#' /tmp/requirements.lock)
+      - name: Known vulnerabilities in dependencies (pip-audit, PyPI/OSV advisories)
+        run: |
+          uv export --frozen --all-extras --no-emit-project --format requirements-txt -o /tmp/all.lock
+          uvx pip-audit -r /tmp/all.lock --require-hashes --disable-pip --progress-spinner off
+      - name: SBOM of the Python dependencies (CycloneDX)
+        run: uvx --from cyclonedx-bom cyclonedx-py requirements requirements.lock --output-format JSON -o sbom-python.cdx.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with: {name: sbom-python, path: sbom-python.cdx.json}
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+      - name: Build the image
+        run: docker build -t techdoc-agent:ci .
+      - name: Scan the image (fails on HIGH/CRITICAL with a fix available)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: techdoc-agent:ci
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+          # vulnerabilities + secrets; only the adversarial test variants (synthetic keys planted on purpose) are skipped
+          skip-dirs: /app/data/variants
+      - name: SBOM of the whole image (CycloneDX)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25  # v0.36.0
+        with:
+          image-ref: techdoc-agent:ci
+          format: cyclonedx
+          output: sbom-image.cdx.json
+          skip-setup-trivy: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with: {name: sbom-image, path: sbom-image.cdx.json}

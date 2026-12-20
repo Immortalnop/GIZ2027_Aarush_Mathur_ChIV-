@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Ein Mitarbeiter einer Immobilienverwaltung hat das Handy mit Firmenmails verloren",
+  "style": "ein langer Fließtext ohne Absätze, umgangssprachlich",
+  "secrets_requested": 1,
+  "seed": 2027
+}

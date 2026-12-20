@@ -1,0 +1,4 @@
+Hallo
+konnte die Telefonanlage prüfen. Alle Telenet-VoIPs zeigen 'Nicht registriert' im Status. ich hab die Konfig. Datei von der Telefonanlage kopiert und prüft, alles stimmt, die SIP-Serveradresse 192.168.12.42. Ich hab das Passwort für die Geräte geändert.  Ich setze 8f3b1!aZ$@2  anstelle von 123456. Danach registrieren sich 4 von 5 Teln, 1 bleibt aus. Ich hab die Firmware auf 1.4.3 aktualisiert, das hat die Netzwerkkonfiguration zurückgesetzt.  Checkt bitte die Netzanbindung des fehlenden Geräts und die VLAN-IDs.
+
+--

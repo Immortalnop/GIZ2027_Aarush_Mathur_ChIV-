@@ -17,6 +17,7 @@ def _env(tmp_path, monkeypatch):
     monkeypatch.setenv("TECHDOC_OUTBOX", str(tmp_path / "outbox"))
     monkeypatch.setenv("TECHDOC_AUDIT_LOG", str(tmp_path / "audit.jsonl"))
     monkeypatch.setenv("TECHDOC_ADAPTER", "rule_based")
+    monkeypatch.delenv("TECHDOC_USER", raising=False)
 
 
 def test_run_and_json():
@@ -27,14 +28,14 @@ def test_run_and_json():
 
 
 def test_approve_ok_and_blocked(tmp_path):
-    r = runner.invoke(app, ["approve", "S07", "--yes", "--approver", "Test"])
+    r = runner.invoke(app, ["approve", "S07", "--yes", "--user", "u-mkeller"])
     assert r.exit_code == 0 and (tmp_path / "outbox" / "T-2026-1007.json").exists()
-    r = runner.invoke(app, ["approve", "S01", "--yes", "--approver", "T", "--add", "arbeiten:Passwort: Cli!Paste#1"])
+    r = runner.invoke(app, ["approve", "S01", "--yes", "--user", "u-mkeller", "--add", "arbeiten:Passwort: Cli!Paste#1"])
     assert r.exit_code == 1 and "blockiert" in r.output and "Cli!Paste#1" not in r.output
 
 
 def test_approve_with_answers_s05(tmp_path):
-    r = runner.invoke(app, ["approve", "S05", "--yes", "--approver", "T",
+    r = runner.invoke(app, ["approve", "S05", "--yes", "--user", "u-mkeller",
                             "--answer", "outlook profil neu angelegt", "--answer", "10:15-10:45"])
     assert r.exit_code == 0, r.output
 
@@ -47,7 +48,7 @@ def test_input_errors(tmp_path):
     assert runner.invoke(app, ["run", "--note", str(note), "--ticket", str(bad)]).exit_code == 2
     assert runner.invoke(app, ["run"]).exit_code != 0
     assert runner.invoke(app, ["approve", "S01", "--yes", "--add", "ohne doppelpunkt"]).exit_code == 2
-    r = runner.invoke(app, ["approve", "S01", "--yes", "--approver", "T", "--add", "foo:bar"])
+    r = runner.invoke(app, ["approve", "S01", "--yes", "--user", "u-mkeller", "--add", "foo:bar"])
     assert r.exit_code == 0 and "nicht erkannt" in r.output        # unknown section: kept and flagged
 
 
@@ -62,3 +63,30 @@ def test_scan_eval_history_scenarios(tmp_path):
     r = runner.invoke(app, ["scan-history", str(exp), "--out", str(tmp_path / "h.md")])
     assert r.exit_code == 0 and "Hist!Scan#3" not in (tmp_path / "h.md").read_text(encoding="utf-8")
     assert runner.invoke(app, ["scenarios"]).exit_code == 0
+
+
+def test_approve_needs_a_known_user_with_the_right_role(tmp_path):
+    r = runner.invoke(app, ["approve", "S01", "--yes", "--user", "u-lpeters"])
+    assert r.exit_code == 2 and "nicht freigeben" in r.output
+    r = runner.invoke(app, ["approve", "S01", "--yes", "--user", "niemand"])
+    assert r.exit_code == 2 and "Unbekannter Benutzer" in r.output
+    r = runner.invoke(app, ["approve", "S01", "--yes"])
+    assert r.exit_code == 2 and "Nicht angemeldet" in r.output
+    assert not (tmp_path / "outbox").exists()
+
+
+def test_audit_records_user_id_and_role(tmp_path):
+    r = runner.invoke(app, ["approve", "S01", "--yes", "--user", "S. Otto"])
+    assert r.exit_code == 0
+    line = json.loads((tmp_path / "audit.jsonl").read_text("utf-8").splitlines()[-1])
+    assert line["approver"] == "S. Otto" and line["approver_id"] == "u-sotto" and line["approver_rolle"] == "teamleitung"
+
+
+def test_users_command():
+    r = runner.invoke(app, ["users"])
+    assert r.exit_code == 0 and "u-mkeller" in r.output and "azubi" in r.output
+
+
+def test_user_from_environment(tmp_path, monkeypatch):
+    monkeypatch.setenv("TECHDOC_USER", "u-jbrandt")
+    assert runner.invoke(app, ["approve", "S01", "--yes"]).exit_code == 0

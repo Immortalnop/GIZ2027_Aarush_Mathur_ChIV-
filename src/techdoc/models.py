@@ -28,6 +28,7 @@ class Herkunft(str, Enum):
     MODELL = "modell"    # produced by the extraction adapter
     SYSTEM = "system"    # added by a rule (e.g. "rotate credentials")
     TECHNIK = "technik"  # typed or restored by the technician in the approval step
+    VORSCHLAG = "vorschlag"  # suggested by a rule from another entry (Änderung from Arbeiten); technician decides
 
 
 class Ticket(BaseModel):
@@ -141,6 +142,8 @@ class DraftResult(BaseModel):
     redacted_ticket: dict[str, Any] = Field(default_factory=dict)
     latency_s: float = 0.0
     created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    # billing hints (billing.py): minutes on site, possible extra work to bill separately
+    abrechnung: dict[str, Any] = Field(default_factory=dict)
 
     # Salted fingerprints of every redacted secret value. Kept in memory only
     # (PrivateAttr is never serialised) so the approval step can detect a secret
@@ -154,9 +157,9 @@ class DraftResult(BaseModel):
 
 
 class ApprovalResult(BaseModel):
-    status: Literal["geschrieben", "unveraendert"]
+    status: Literal["geschrieben", "unveraendert", "in_warteschlange"]
     workorder_id: str
-    ziel: str              # "http" or "file"
+    ziel: str              # "http", "file" or "warteschlange" (queued, delivered later)
     pfad: str = ""         # outbox file path
     payload: dict[str, Any]
     edit_rate: float

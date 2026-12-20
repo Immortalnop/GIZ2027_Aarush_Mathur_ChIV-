@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "VoIP-Telefone in einer Autowerkstatt verlieren die Registrierung an der Telefonanlage",
+  "style": "mit Tippfehlern und fehlenden Satzzeichen, wie am Handy getippt",
+  "secrets_requested": 1,
+  "seed": 2027
+}

@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Kassensystem in einer Bäckerei druckt keine Bons mehr",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 1,
+  "seed": 2027
+}

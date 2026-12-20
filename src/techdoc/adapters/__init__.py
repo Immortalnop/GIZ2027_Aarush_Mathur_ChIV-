@@ -20,7 +20,7 @@ def get_adapter(cfg: dict[str, Any], name: str | None = None) -> BaseAdapter:
         o = cfg.get("ollama", {})
         return OllamaAdapter(url=o.get("url", "http://localhost:11434"), model=o.get("model", "qwen3:8b"),
                              timeout_s=o.get("timeout_s", 180), temperature=o.get("temperature", 0),
-                             num_ctx=o.get("num_ctx", 8192), think=o.get("think", False))
+                             num_ctx=o.get("num_ctx", 8192), think=_think(o.get("think", False)))
     if name == "azure":
         return AzureOpenAIAdapter.from_env(cfg.get("azure", {}))
     if name == "openai_compat":
@@ -32,3 +32,15 @@ def get_adapter(cfg: dict[str, Any], name: str | None = None) -> BaseAdapter:
 
 __all__ = ["AdapterError", "AdapterUnavailable", "BaseAdapter", "OllamaAdapter", "AzureOpenAIAdapter",
            "OpenAICompatibleAdapter", "RuleBasedAdapter", "get_adapter", "ADAPTER_NAMES"]
+
+
+def _think(v: Any) -> Any:
+    """false/true, or a level for models that take one (gpt-oss: low | medium | high)."""
+    if isinstance(v, str):
+        t = v.strip().lower()
+        if t in ("", "false", "0", "off", "no", "nein"):
+            return False
+        if t in ("true", "1", "on", "yes", "ja"):
+            return True
+        return t
+    return v

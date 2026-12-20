@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Teams-Raumsystem im Besprechungsraum einer Agentur zeigt kein Bild",
+  "style": "chronologisch mit Uhrzeiten, gemischt Deutsch und englische IT-Begriffe",
+  "secrets_requested": 2,
+  "seed": 2027
+}

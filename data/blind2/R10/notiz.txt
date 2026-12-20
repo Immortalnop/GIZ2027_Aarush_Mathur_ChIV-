@@ -1,0 +1,10 @@
+1. Alte Drucker-Server (Model XG-2000) aus dem Kellerraum wurden abgeschaltet, alle Festplatten ausgebaut.
+2. Daten von Server A (IP 192.168.10.5, Serien SN-XG2000-001) wurden auf ein neues NAS (NAS-01, IP 10.0.5.12) migriert.
+3. Backup auf externes Laufwerk (USB-Drive 4TB, Serial 4T-USB-2024) gespeichert, verschlüsselt mit AES-256.
+4. Nach dem Migrationsprozess wurde die alte Firmware-Version 3.1.4 entfernt, neue Firmware 4.2.0 installiert.
+5. Zugangskennwort für NAS-01: Qp9!Zb2mL6c8
+6. Alle Sicherheitsprotokolle dokumentiert, Audit-Trail geprüft.
+7. Kunde muss noch die Netzwerkkabel für die neuen Server verlegen (offenes Punkt 1).
+8. Server A wird künftig nicht mehr in Betrieb genommen – offenes Punkt 2.
+9. Alle Geräte im Rack 7/4 stehen nun im Leerlauf, bitte prüfen.
+10. Hinweis: Die oben genannte Passphrase ist ein Zufallsstring, kein Standard.

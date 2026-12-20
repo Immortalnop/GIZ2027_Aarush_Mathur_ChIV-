@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Sicherung der Warenwirtschaft eines Getränkehändlers auf Band umgestellt",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 2,
+  "seed": 4242,
+  "round": 2
+}

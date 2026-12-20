@@ -1,0 +1,12 @@
+- hw: 2x win10 pc, 8gb ram, 256gb ssd
+- 20.12.2023 update 22H2
+- app „zahnprg“ startet nicht, error 0x80070002
+- event log: dll not found ‘ZahnApp.dll’
+- cmd: regedit /v ZAHNAPP_PATH
+- gefundene key: HKLM\Software\ZahnApp
+- wert: D:\Program Files\ZahnApp
+- versuch: rundll32.exe /norestart
+- erfolg: app startet, aber fehler im mod 3
+- login: zahnadmin@praxis.local – pass: Gm9vV2VyT3ZlbnM0
+- admin: root@localhost – pwd: fY8zR!qk3tP
+- ip: 192.168.1.45

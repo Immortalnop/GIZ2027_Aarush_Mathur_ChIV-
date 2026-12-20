@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0023",
+  "kunde": "Brauerei HellesKeller",
+  "techniker": "T. Meier",
+  "kategorie": "SSL-Zertifikat",
+  "beschreibung": "Erneuerung des SSL-Zertifikats für den Webserver",
+  "bemerkung": null
+}

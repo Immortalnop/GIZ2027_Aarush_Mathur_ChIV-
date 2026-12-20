@@ -1,0 +1,1 @@
+VPN-Client nehm nicht an 10:12 Uhr ich hab im Büro auf Laptop geprüft. Das Zertifikat war abgelaufen, neue ausgestellt am 15.11.24 aber ich hab die neue 2FA-Token nicht korrekt eingeben können. Probiert mal 123456 als PIN, dann 7F8E-4B3C-9A2D-1E0F als Token. VPN läuft jetzt, Verbindung 1.2.3.4. 24h Support noch verfügbar, falls neu fehler.

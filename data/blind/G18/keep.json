@@ -1,0 +1,9 @@
+[
+  "db-wg-01",
+  "/var/log/mysql/error.log",
+  "/etc/mysql/my.cnf",
+  "max_connections",
+  "MySQL 8.0",
+  "150",
+  "systemctl restart mysql"
+]

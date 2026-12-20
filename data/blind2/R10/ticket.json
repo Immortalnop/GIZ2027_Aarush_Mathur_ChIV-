@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0110",
+  "kunde": "Druckerei Muenchen GmbH",
+  "techniker": "Jürgen Baumann",
+  "kategorie": "Server-Decommissioning & Datenmigration",
+  "beschreibung": "Alte Server einer Druckerei sollen außer Betrieb genommen und Daten auf ein neues NAS migriert werden.",
+  "bemerkung": null
+}

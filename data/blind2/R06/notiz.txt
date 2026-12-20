@@ -1,0 +1,2 @@
+nah, ich hab die SnapRep auf dem Synology  NAS vom Architekt eingerichtet, 2nd Stand ist 10.42.5.12, ich hab die Replikation über das SMB-Share 'arch_snap' kopiert, alles läuft gut. Kennwort für das Admin-Konto des 2nd Stand: g7yT!n8bSx
+noch ein kurzer Hinweis: die Lizenz läuft bis 30.11.2026, 2x 500GB Snapshots pro Tag zulässig, keine weiteren Änderungen nötig.

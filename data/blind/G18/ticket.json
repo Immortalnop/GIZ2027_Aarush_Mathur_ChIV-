@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0018",
+  "kunde": "Gärtnerei \"Blütenpracht\"",
+  "techniker": "Max Müller",
+  "kategorie": "Datenbank",
+  "beschreibung": "MySQL‑Dienst startet nicht – Out of memory Fehler",
+  "bemerkung": null
+}

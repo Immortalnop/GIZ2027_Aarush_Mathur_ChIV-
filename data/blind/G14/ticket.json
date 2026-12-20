@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0014",
+  "kunde": "Pflegedienst Himmelsruh",
+  "techniker": "Maximilian Bauer",
+  "kategorie": "Firewall-Firmware-Update",
+  "beschreibung": "Update der Firewall-Firmware, danach kein Internet.",
+  "bemerkung": "Keine internen Anmerkungen."
+}

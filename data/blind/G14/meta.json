@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Firewall-Firmware-Update bei einem Pflegedienst, danach kein Internet",
+  "style": "ein langer Fließtext ohne Absätze, umgangssprachlich",
+  "secrets_requested": 1,
+  "seed": 2027
+}

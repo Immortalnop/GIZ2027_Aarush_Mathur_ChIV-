@@ -22,6 +22,7 @@ dependencies = [
 
 [project.optional-dependencies]
 azure = ["openai>=1.30"]
+voice = ["faster-whisper>=1.0"]       # optional local dictation (item 19)
 dev = ["pytest>=8", "hypothesis>=6.100"]
 
 [project.scripts]
@@ -35,9 +36,10 @@ techdoc = ["resources/*.yaml", "resources/*.txt"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra -m 'not llm and not azure'"
+addopts = "-ra -m 'not llm and not azure and not voice'"
 markers = [
   "llm: needs a running local Ollama model (run with: pytest -m llm)",
   "azure: needs Azure OpenAI environment variables",
+  "voice: needs the [voice] extra and downloads a Whisper model (run with: pytest -m voice)",
 ]
 filterwarnings = ["ignore::DeprecationWarning"]

@@ -114,6 +114,14 @@ def looks_random(core: str, min_len: int = 16) -> bool:
         return False
     has_d = any(c.isdigit() for c in core)
     has_a = any(c.isalpha() for c in core)
+    if has_a and not has_d and len(core) >= 20 and core.isascii() and core.isalpha():
+        # letters only, but case flips like a random string ("scSKpNIxKpTvXEfzynIC…"); CamelCase
+        # names ("SharePointOnlineManagementShell") flip far less often
+        flips = sum(1 for a, b in zip(core, core[1:]) if a.islower() != b.islower()) / len(core)
+        upper_runs = len(re.findall(r"[A-Z]{2,}", core))                         # "CH", "HQS"
+        short_lower = len(re.findall(r"(?<![a-z])[a-z]{1,2}(?![a-z])", core))     # "i", "yf"
+        random_like = flips >= 0.4 or (flips >= 0.25 and upper_runs >= 2 and short_lower >= 2)
+        return random_like and shannon_entropy(core) >= 3.8
     if not (has_d and has_a):
         return False
     if len(core) >= min_len:
@@ -123,6 +131,13 @@ def looks_random(core: str, min_len: int = 16) -> bool:
     if len(core) >= 12:
         special = any(c in "!#$%&*+=?@^~§€|" for c in core)
         return special and _classes(core) >= 3 and shannon_entropy(core) >= 3.0 and _transitions(core) >= 4
+    if len(core) >= 8:
+        # short, unlabelled, password-shaped: "8bT!q2sN", "K3mpf@2024" (lower + upper + digit +
+        # a password symbol, mixed). Prose and ids almost never have all four.
+        # trailing "!"/"?" is sentence punctuation ("Office365!"); "Ticket#4711" has only 3 changes
+        inner = core.rstrip("!?")
+        special = any(c in "!#$%&*+=?@^~§€|" for c in inner)
+        return len(inner) >= 8 and special and _classes(inner) == 4 and _transitions(inner) >= 4
     return False
 
 
@@ -134,7 +149,7 @@ def find_entropy_spans(text: str, min_len: int = 16) -> list[tuple[int, int, str
             continue
         lstrip = len(tok) - len(tok.lstrip(_STRIP_L))
         core = tok[lstrip:].rstrip(_STRIP_R)
-        if len(core) < 12:
+        if len(core) < 8:
             continue
         before = text[max(0, m.start() - 30) : m.start()]
         if _SERIAL_CONTEXT.search(before):

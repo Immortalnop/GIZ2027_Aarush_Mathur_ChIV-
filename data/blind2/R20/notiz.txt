@@ -1,0 +1,10 @@
+1. wawi‑band‑setup
+2. wawi‑fs‑192.168.10.34
+3. host: wawi01-10.8.1.12
+4. ser. nr. SN‑GDR‑WAW‑202612
+5. pass: f9!G5k@Z
+6. usr: wawiAdmin
+7. note: backup‑run 02:15 am
+8. date: 19.12.2026
+9. eng.: no errors, all files on tape
+10. logfile: /var/log/backup.log

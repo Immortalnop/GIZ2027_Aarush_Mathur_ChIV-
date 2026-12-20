@@ -11,6 +11,7 @@ import hashlib
 import json
 import re
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,6 +35,22 @@ class WriteBlocked(Exception):
         super().__init__("; ".join(self.reasons))
 
 
+class TransientError(WriteBlocked):
+    """Not delivered *yet*: throttled (429), server error (5xx) or unreachable. Worth retrying."""
+
+    def __init__(self, reasons: list[str] | str, retry_after: float = 0.0) -> None:
+        super().__init__(reasons)
+        self.retry_after = max(0.0, float(retry_after))
+
+
+def _retry_after(r: httpx.Response, fallback: float) -> float:
+    """Retry-After in seconds (Dynamics sends seconds; an HTTP date is treated as the fallback)."""
+    try:
+        return max(0.0, float(r.headers.get("Retry-After", "")))
+    except ValueError:
+        return fallback
+
+
 def safe_id(ticket_id: str) -> str:
     """File-system safe id (blocks path traversal like '../../etc/passwd')."""
     s = re.sub(r"[^A-Za-z0-9_\-]", "_", ticket_id or "").strip("._-")
@@ -55,7 +72,8 @@ def summary_text(b: Bericht) -> str:
 
 def build_payload(b: Bericht, *, approver: str, adapter: str, redaction_count: int, edit_rate: float,
                   approved_at: str | None = None,
-                  nicht_zugeordnet: list[dict[str, str]] | None = None) -> dict[str, Any]:
+                  nicht_zugeordnet: list[dict[str, str]] | None = None,
+                  abrechnung: dict[str, Any] | None = None) -> dict[str, Any]:
     approved_at = approved_at or datetime.now(timezone.utc).isoformat(timespec="seconds")
     wid = workorder_id(b.ticket_id)
     return {
@@ -69,6 +87,8 @@ def build_payload(b: Bericht, *, approver: str, adapter: str, redaction_count: i
             sec: [{"text": e.text, "quelle": e.quelle, "herkunft": e.herkunft.value} for e in b.section(sec)]
             for sec in SECTIONS
         },
+        # production: minutes -> a Field Service time entry (msdyn_timeentry); extra work -> a new work order
+        "techdoc_abrechnung": abrechnung or {"arbeitszeit_minuten": None, "zusatzleistungen": []},
         "tasks": [
             {"subject": e.text[:200], "description": e.text, "regardingobjectid_msdyn_workorder": wid,
              "techdoc_herkunft": e.herkunft.value}
@@ -149,30 +169,57 @@ class OutboxStore:
 
 
 class DynamicsClient:
+    """Sends one payload. Waits out short throttling (429 + Retry-After) in place; longer
+    waits are left to the send queue (outbox_queue.py), which retries later."""
+
     def __init__(self, cfg: dict[str, Any], outbox: str | Path) -> None:
         d = cfg.get("dynamics", {})
         self.mode = d.get("mode", "auto")
         self.url = d.get("url", "")
         self.timeout = float(d.get("timeout_s", 3))
+        self.max_retries = int(d.get("max_retries", 3))
+        self.max_inline_wait = float(d.get("max_inline_wait_s", 5))
         self.store = OutboxStore(outbox)
+        self.sleep = time.sleep
+        self.throttled = 0           # 429 answers seen by this client (load test reads it)
+
+    def _post_once(self, payload: dict[str, Any]) -> tuple[str, str, str, str] | None:
+        try:
+            r = httpx.post(self.url, json=payload, timeout=self.timeout)
+        except (httpx.ConnectError, httpx.TimeoutException):
+            if self.mode == "http":
+                raise TransientError("Mock-Dynamics-Server nicht erreichbar", retry_after=5) from None
+            return None                                   # auto: fall back to file
+        if r.status_code in (200, 201):
+            body = r.json()
+            return body.get("msdyn_workorderid", ""), "http", body.get("pfad", ""), body.get("status", "geschrieben")
+        if r.status_code == 429 or r.status_code >= 500:
+            if r.status_code == 429:
+                self.throttled += 1
+            raise TransientError(f"Dynamics ausgelastet (HTTP {r.status_code}), erneuter Versuch folgt",
+                                 retry_after=_retry_after(r, 2.0))
+        try:
+            msg = r.json().get("error", {}).get("message", r.text[:200])
+        except ValueError:
+            msg = r.text[:200]
+        raise WriteBlocked(f"Dynamics hat abgelehnt (HTTP {r.status_code}): {msg}")
 
     def send(self, payload: dict[str, Any]) -> tuple[str, str, str, str]:
-        """Return (workorder_id, target, path, status)."""
+        """Return (workorder_id, target, path, status). Raises TransientError if still not delivered."""
         if self.mode in ("auto", "http") and self.url:
-            try:
-                r = httpx.post(self.url, json=payload, timeout=self.timeout)
-            except (httpx.ConnectError, httpx.TimeoutException):
-                if self.mode == "http":
-                    raise WriteBlocked("Mock-Dynamics-Server nicht erreichbar") from None
-            else:
-                if r.status_code in (200, 201):
-                    body = r.json()
-                    return body.get("msdyn_workorderid", ""), "http", body.get("pfad", ""), body.get("status", "geschrieben")
+            waited = 0.0
+            for attempt in range(self.max_retries + 1):
                 try:
-                    msg = r.json().get("error", {}).get("message", r.text[:200])
-                except ValueError:
-                    msg = r.text[:200]
-                raise WriteBlocked(f"Dynamics hat abgelehnt (HTTP {r.status_code}): {msg}")
+                    res = self._post_once(payload)
+                except TransientError as exc:
+                    if attempt == self.max_retries or waited + exc.retry_after > self.max_inline_wait:
+                        raise
+                    self.sleep(exc.retry_after)
+                    waited += exc.retry_after
+                    continue
+                if res is not None:
+                    return res
+                break
         wid, path, status = self.store.save(payload)
         return wid, "file", str(path), status
 

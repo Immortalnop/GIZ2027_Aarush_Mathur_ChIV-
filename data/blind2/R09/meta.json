@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "MFA-Einführung für alle Konten eines Ingenieurbüros",
+  "style": "ein langer Fließtext ohne Absätze, umgangssprachlich",
+  "secrets_requested": 0,
+  "seed": 4242,
+  "round": 2
+}

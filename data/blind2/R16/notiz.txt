@@ -1,0 +1,10 @@
+1. Mobilgeräteverwaltung für Pflegedienst 'Sanität 24' neu ausgerollt.
+2. 20 Geräte (iPhone 15 Pro, Android Q5) auf den Server X1-Cloud synchronisiert.
+3. Konfigurationsprofile: VPN, E‑Mail, App‑Whitelist, Geräteschutz.
+4. Gerätedaten in AD-Gruppe 'Pflege_HC' eingebunden.
+5. 3 Gerätetypen (iPhone, Android, Windows Phone) mit unterschiedlichen Zertifikaten.
+6. Zertifikate auf X1-Cloud (Serial: 00A1B2C3D4E5) installiert.
+7. Admin-Benutzer: "schaub_admin" – Passwort: "R5t$9uVw2#lM" (nur in Notiz).
+8. Support-Link: https://support.san24.example/de/handys
+9. Offene Punkte: Prüfung der VPN‑Verbindung auf allen Geräten, Update der Zertifikats-CA, Dokumentation der Gerätedaten.
+10. Hinweis: Passwort im Ticket-Bemerkung, um späteren Zugriff zu erleichtern.

@@ -43,12 +43,15 @@ DEFAULTS: dict[str, Any] = {
         "timeout_s": 60,
         "pseudonymize_personal_data": True,
     },
-    "guardrail": {"llm_check": False, "llm_check_model": "qwen3:8b", "entropy_min_len": 16},
+    "guardrail": {"llm_check": "uncertain", "llm_check_model": "qwen3:8b", "entropy_min_len": 16,
+                  "canary_interval_s": 3600},
     "pipeline": {"max_note_chars": 12000, "max_questions": 3},
     "dynamics": {
         "mode": "auto",
         "url": "http://127.0.0.1:8765/api/data/v9.2/msdyn_workorders",
         "timeout_s": 3,
+        "max_retries": 3,
+        "max_inline_wait_s": 5,
     },
     "paths": {
         "scenarios": "data/scenarios",
@@ -66,6 +69,10 @@ ENV_OVERRIDES = {
     "TECHDOC_DYNAMICS_URL": ("dynamics", "url"),
     "TECHDOC_OUTBOX": ("paths", "outbox"),
     "TECHDOC_AUDIT_LOG": ("paths", "audit_log"),
+    "TECHDOC_LLM_CHECK": ("guardrail", "llm_check"),
+    "TECHDOC_QUEUE_DB": ("paths", "queue_db"),
+    "TECHDOC_OLLAMA_THINK": ("ollama", "think"),
+    "TECHDOC_QUOTE_MODE": ("pipeline", "quote_mode"),
 }
 
 
@@ -88,6 +95,9 @@ DYNAMICS_MODES = ("auto", "http", "file")
 _NUMERIC = [("ollama", "timeout_s", float), ("ollama", "temperature", float), ("ollama", "num_ctx", int),
             ("azure", "timeout_s", float), ("guardrail", "entropy_min_len", int),
             ("pipeline", "max_note_chars", int), ("pipeline", "max_questions", int), ("dynamics", "timeout_s", float)]
+# (section, key, default): on/off switches; "true"/"false"/"ja"/"nein"/1/0 from env overrides are accepted
+_BOOLS = [("pipeline", "suggest_changes", True)]
+_TRUE, _FALSE = {"true", "1", "yes", "ja", "on"}, {"false", "0", "no", "nein", "off", ""}
 _MIN = {("pipeline", "max_note_chars"): 100, ("pipeline", "max_questions"): 0, ("guardrail", "entropy_min_len"): 8}
 
 
@@ -106,10 +116,40 @@ def _validate(cfg: dict[str, Any], source: str) -> dict[str, Any]:
         low = _MIN.get((sec, key))
         if low is not None and cfg[sec][key] < low:
             raise ConfigError(f"{source}: {sec}.{key} muss mindestens {low} sein")
+    for sec, key, default in _BOOLS:
+        v = cfg[sec].get(key, default)
+        if isinstance(v, bool):
+            continue
+        low = str(v).strip().lower()
+        if low in _TRUE or low in _FALSE:
+            cfg[sec][key] = low in _TRUE
+        else:
+            raise ConfigError(f"{source}: {sec}.{key} muss true oder false sein, nicht {v!r}")
+    from .guardrail.llm_check import MODES as L4_MODES, mode_of
+    l4m = mode_of(cfg["guardrail"].get("llm_check", "uncertain"))
+    if l4m not in L4_MODES:
+        raise ConfigError(f"{source}: guardrail.llm_check muss off, uncertain oder always sein, nicht {l4m!r}")
+    cfg["guardrail"]["llm_check"] = l4m
     mode = str(cfg["dynamics"].get("mode", "")).strip().lower()
     if mode not in DYNAMICS_MODES:
         raise ConfigError(f"{source}: dynamics.mode muss einer von {', '.join(DYNAMICS_MODES)} sein, nicht {mode!r}")
     cfg["dynamics"]["mode"] = mode
+    qm = str(cfg["pipeline"].get("quote_mode", "text")).strip().lower()
+    if qm not in ("ids", "text"):
+        raise ConfigError(f"{source}: pipeline.quote_mode muss ids oder text sein, nicht {qm!r}")
+    cfg["pipeline"]["quote_mode"] = qm
+    # retention: a typo must not delete everything (a negative period would purge the whole audit log)
+    ret = cfg.get("retention") or {}
+    if not isinstance(ret, dict):
+        raise ConfigError(f"{source}: retention muss eine Zuordnung sein")
+    for key, v in ret.items():
+        try:
+            days = float(v)
+        except (TypeError, ValueError):
+            raise ConfigError(f"{source}: retention.{key} muss eine Zahl (Tage) sein, nicht {v!r}") from None
+        if isinstance(v, bool) or not days >= 1:
+            raise ConfigError(f"{source}: retention.{key} muss mindestens 1 Tag sein, nicht {v!r}")
+        ret[key] = days
     cfg["adapter"] = str(cfg.get("adapter", "")).strip()
     return cfg
 

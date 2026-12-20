@@ -1,0 +1,12 @@
+1. drucker im lehrerzimmer: nicht erreichbar, drucker nicht im netz, drucker offline.
+2. geprüft: kabel, power, port 9100.
+3. drucker ip 192.168.10.45, hostname gp-press45, ser. nr. 9B7A3C8.
+4. druckersoftware auf PC: msx print v2.3, drucken über ftp.
+5. drucker wurde neu gestartet, status: ready.
+6. drucker sagt: "auth error".
+7. eingeloggt als user 'sprin-usr', pw: "Qw4!xZ2t".
+8. testdruck: fehlschlagen.
+9. drucker im netz: erreichbar per ping.
+10. überprüfe netzwerkzugangsdaten: 3a7d-5b9c-8f0e-2g3h.
+11. drucker zurücksetzen, drucker reboot.
+12. drucker ready, testdruck erfolgreich.

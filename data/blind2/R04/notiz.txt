@@ -1,0 +1,6 @@
+Vor-Ort-Operation: Mitarbeiterin in der Kita „KinderLicht“ bekommt ein neues Benutzerkonto, ein Postfach und ein Tablet. Zuerst wurde das Active Directory‑Konto mit dem Namen "m.lehmann" angelegt. Das Passwort lautete: "P@ssw0rd#KiTa2026". Anschließend wurde die Mailadresse "m.lehmann@kinderlicht.de" erstellt und der IMAP‑Server "mail.kinderlicht.de" konfiguriert. Für das Tablet (Samsung Galaxy Tab A7) wurde die Microsoft Intune‑Registrierung durchgeführt. Die Zugangsdaten für das Gerät lauten: Gerätename "Kita-Tablet-01", Seriennummer "SMGTA7B01234" und das WLAN-Passwort "W3llK1ta#2026". Das Tablet wurde anschließend auf die Unternehmensrichtlinien konfiguriert. 
+
+Offene Punkte: 
+- Prüfen, ob die E‑Mail-Weiterleitung zu einem Elternkonto eingerichtet werden muss. 
+- Bestätigung der WLAN-SSID und Verschlüsselung im Kita-Bereich.
+- Eventuell ein Schulungs‑Meeting für die Mitarbeiterin zur Nutzung des Tablets.

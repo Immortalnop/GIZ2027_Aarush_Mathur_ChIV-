@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Webserver einer kleinen Brauerei: SSL-Zertifikat erneuert",
+  "style": "sachlich und vollständig, aber mit offenen Punkten am Ende",
+  "secrets_requested": 1,
+  "seed": 2027
+}

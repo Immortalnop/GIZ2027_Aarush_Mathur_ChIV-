@@ -1,0 +1,10 @@
+1. lizenzen nicht verteilt
+2. lsvr 10.1.4.12 ausf. offline
+3. chk pfad \lic\cad
+4. netzlink test fehlgeschlagen
+5. drtr neu gestartet
+6. lsvr neu konfig.
+7. lzns neu aktiviert
+8. lsvr wieder online
+9. testlauf erfolgreich
+10. meldung abschließen

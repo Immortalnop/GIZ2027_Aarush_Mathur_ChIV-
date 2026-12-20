@@ -8,10 +8,10 @@
     "latency_max_s": 0.01,
     "fallbacks": 0,
     "f1_arbeiten": 0.796,
-    "f1_aenderungen": 0.761,
+    "f1_aenderungen": 0.766,
     "f1_folgeaufgaben": 0.905,
-    "f1_mean_all": 0.821,
-    "f1_mean_S01_S06": 0.792,
+    "f1_mean_all": 0.822,
+    "f1_mean_S01_S06": 0.795,
     "questions_match": "12/12",
     "max_questions": 2,
     "overredaction": 0,
@@ -29,7 +29,7 @@
       "removed_rules": [],
       "questions": [],
       "written": true,
-      "latency_s": 0.005,
+      "latency_s": 0.01,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -55,15 +55,15 @@
         "vage_folgeaufgabe"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
         "arbeiten": 0.6,
-        "aenderungen": 0.8,
+        "aenderungen": 0.857,
         "folgeaufgaben": 0.0
       },
-      "f1_mean": 0.467,
+      "f1_mean": 0.486,
       "questions_expected": [
         "vage_folgeaufgabe"
       ],
@@ -81,7 +81,7 @@
       "removed_rules": [],
       "questions": [],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -107,7 +107,7 @@
         "zeit"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -163,7 +163,7 @@
       "removed_rules": [],
       "questions": [],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -217,7 +217,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -246,7 +246,7 @@
         "zeit"
       ],
       "written": true,
-      "latency_s": 0.002,
+      "latency_s": 0.003,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -303,7 +303,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -329,7 +329,7 @@
       "removed_rules": [],
       "questions": [],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false,
       "f1": {
@@ -372,7 +372,7 @@
         "vage_folgeaufgabe"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -388,7 +388,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -405,7 +405,7 @@
         "zeit"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -421,7 +421,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -437,7 +437,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -453,7 +453,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.002,
+      "latency_s": 0.003,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -470,7 +470,7 @@
         "vage_folgeaufgabe"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -486,7 +486,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -503,7 +503,7 @@
         "zeit"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -519,7 +519,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -535,7 +535,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -568,7 +568,7 @@
         "vage_folgeaufgabe"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -584,7 +584,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -601,7 +601,7 @@
         "zeit"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -617,7 +617,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -633,7 +633,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -666,7 +666,7 @@
         "vage_folgeaufgabe"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -699,7 +699,7 @@
         "zeit"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -715,7 +715,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -731,7 +731,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.004,
+      "latency_s": 0.005,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -764,7 +764,7 @@
         "vage_folgeaufgabe"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -797,7 +797,7 @@
         "zeit"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -813,7 +813,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.003,
+      "latency_s": 0.004,
       "adapter": "regelbasiert",
       "fallback": false
     },
@@ -831,7 +831,7 @@
         "geheimnis"
       ],
       "written": true,
-      "latency_s": 0.005,
+      "latency_s": 0.006,
       "adapter": "regelbasiert",
       "fallback": false
     }

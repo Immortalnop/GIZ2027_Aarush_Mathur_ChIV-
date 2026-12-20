@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Backup auf externe Festplatte bei einem Fotografen schlägt seit einer Woche fehl",
+  "style": "ein langer Fließtext ohne Absätze, umgangssprachlich",
+  "secrets_requested": 2,
+  "seed": 2027
+}

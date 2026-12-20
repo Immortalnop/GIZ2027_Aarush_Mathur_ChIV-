@@ -1,0 +1,14 @@
+a. pc neu aufgesetzt
+b. windows 10 pro, 64bit
+c. netzwerk: 192.168.4.27, gw 192.168.4.1
+c1. benutzer: j.schneider
+c2. pass: Xy5!kN8zR9q3
+c3. mail: jsch@lawoffice.de
+c4. vpn: vpn1.lawoffice.de, usr: jsch, pwd: 7T$wK2!pJ4
+c5. ssh: 10.1.20.5, usr: root, pwd: 4bR#2qF7
+c6. office365: jsch@lawoffice.de, pwd: Vg7&z9Lp1
+c7. dsc: 00-1A-2B-3C-4D-5E
+c8. drucken: lp-101
+c9. remote: TeamViewer, id 123-456-789
+c10. backup: D:\backup\legal
+c11. pc-setup: prod-001

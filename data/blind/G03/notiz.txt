@@ -1,0 +1,1 @@
+kassensystem druckt keine bons mehr, checkt papierstand, prüfe druckkopf, druckkopf aus. druckkopf zurücksetzen, neue toner einbauen, printer neu starten. ip 192.168.5.22, serien SN12345, firmware 1.4.2, druckkopf model PKX-200. neue firmware 1.5.0 hochladen, drucktest erfolgreich. nutze admin pass: z4Yt9!bK, pin 7421, token ABCD1234XYZ

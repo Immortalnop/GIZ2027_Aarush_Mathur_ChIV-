@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Praxissoftware einer Zahnarztpraxis startet nach Windows-Update nicht",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 2,
+  "seed": 2027
+}

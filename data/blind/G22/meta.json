@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Drucker-Treiber-Rollout per Gruppenrichtlinie in einer Stadtbücherei",
+  "style": "mehrere Teilprobleme durcheinander, Nachträge am Ende ('nachtrag: ...')",
+  "secrets_requested": 1,
+  "seed": 2027
+}

@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Videoüberwachung (NVR) eines Supermarkts zeichnet seit Tagen nicht auf",
+  "style": "chronologisch mit Uhrzeiten, gemischt Deutsch und englische IT-Begriffe",
+  "secrets_requested": 1,
+  "seed": 2027
+}

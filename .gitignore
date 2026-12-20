@@ -16,3 +16,6 @@ logs/*
 
 # Downloaded public datasets (scripts/fetch_datasets.py)
 /data/external/
+
+# generated (make sbom; CI uploads it as an artifact)
+sbom-*.cdx.json

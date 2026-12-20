@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0002",
+  "kunde": "Autowerkstatt Müller GmbH",
+  "techniker": "Max M",
+  "kategorie": "Telefonie",
+  "beschreibung": "VoIP-Telefone verlieren die Registrierung an der Telefonanlage",
+  "bemerkung": null
+}

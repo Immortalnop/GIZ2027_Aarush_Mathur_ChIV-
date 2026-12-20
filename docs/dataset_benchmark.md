@@ -6,8 +6,8 @@ Erzeugt mit `python scripts/benchmark_datasets.py` (Daten: `python scripts/fetch
 
 | Korpus | Tickets | mit Fund | Fehlalarm-Quote | Funde | Laufzeit |
 |---|---|---|---|---|---|
-| tickets_de (13k, Deutsch, synthetisch) | 13178 | 0 | 0.00% | 0 | 7.9 s |
-| zenodo_it (300, echt, gemischt) | 300 | 0 | 0.00% | 0 | 0.1 s |
+| tickets_de (13k, Deutsch, synthetisch) | 13178 | 0 | 0.00% | 0 | 16.0 s |
+| zenodo_it (300, echt, gemischt) | 300 | 0 | 0.00% | 0 | 0.2 s |
 
 ## 2. Erkennung echter Hersteller-Standardpasswörter (DefaultCreds, MIT)
 

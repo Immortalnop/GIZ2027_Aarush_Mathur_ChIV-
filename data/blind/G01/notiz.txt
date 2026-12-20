@@ -1,0 +1,7 @@
+- störung: nas hat fehlerhafte fahrtmeldung
+- überprüfte raid‑status, f. 4‑tafel‑md5‑raid
+- ersetzte defekte disk 3 (sn: NAS-XYZ‑003)
+- starte rebuild, check md5‑integrität
+- raid status: ok nach 20 min, 99,8 % ok
+- prüfe performance, keine lags
+- dokumentation in ticket

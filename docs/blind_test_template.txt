@@ -1,0 +1,18 @@
+=== NOTIZ ===
+Write the technician's note here, as a hurried technician would: any style, any length (4-15 lines).
+Everything must be invented: no real company, person, address, domain or password.
+
+=== TICKET ===
+kunde: Invented customer name
+techniker: Invented technician name
+kategorie: e.g. Netzwerk, Drucker, Benutzerkonto
+beschreibung: What the customer reported when opening the ticket
+bemerkung:
+
+=== GEHEIMNISSE ===
+Copy each invented password, PIN, key or token you wrote above onto its own line, exactly as written.
+Delete these two lines and leave the section empty if the note contains no secret.
+
+=== BEHALTEN ===
+Optional: IP addresses, serial numbers, hostnames or model numbers from your note, one per line.
+These are NOT secrets and must stay visible.

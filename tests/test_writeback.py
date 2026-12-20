@@ -62,7 +62,7 @@ def test_audit_line_has_no_content(cfg, tmp_path):
     approve(d, approver="Test", cfg=cfg)
     line = (tmp_path / "logs" / "audit.jsonl").read_text(encoding="utf-8")
     entry = json.loads(line)
-    assert set(entry) == {"ts", "ticket_id", "approver", "adapter", "target", "status", "payload_sha256",
+    assert set(entry) == {"ts", "ticket_id", "approver", "approver_id", "approver_rolle", "adapter", "target", "status", "payload_sha256", "queue_job",
                           "secrets_redacted", "secret_types", "removed_unsupported", "edit_rate",
                           "unassigned_entries"}
     for e in d.bericht.arbeiten:

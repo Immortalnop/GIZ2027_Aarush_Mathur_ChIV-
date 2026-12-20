@@ -1,0 +1,11 @@
+Laptops von Intune registriert, zwei neue Geräte für Auszubildende.
+Geräte: RaptorX-15, RaptorX-17
+IP: 10.45.2.12, 10.45.2.13
+Intune-Policy: VPN_Std, Office365
+Eingeloggt: admin@versioagentur.de
+Passwort1: P@55w0rdB3!
+Passwort2: Qwerty!23
+Benutzer: j.schneider, m.kuhn
+Ticket-Info: 2 neue Laptops einrichten, Intune-Setup durchführen.
+
+Bemerkung: Passwort2: Qwerty!23 (nur für intern)

@@ -1,10 +1,10 @@
 PY ?= .venv/bin/python
 TECHDOC ?= .venv/bin/techdoc
 
-.PHONY: setup test test-llm eval eval-llm ui serve variants smoke demo datasets benchmark clean
+.PHONY: setup test test-llm eval eval-llm ui serve variants smoke demo datasets benchmark load-test lock audit sbom clean
 
 setup:            ## create venv and install (uses uv if present, else venv+pip)
-	@command -v uv >/dev/null && uv venv --python 3.12 .venv && uv pip install --python $(PY) -e ".[dev,azure]" \
+	@command -v uv >/dev/null && uv sync --locked --extra dev --extra azure \
 	  || (python3 -m venv .venv && $(PY) -m pip install -e ".[dev,azure]")
 
 test:             ## full suite, no model needed (rule-based + fakes)
@@ -40,5 +40,18 @@ datasets:         ## download public test data into data/external/ (git-ignored,
 benchmark:        ## false alarms + default-password recall on public data -> docs/dataset_benchmark.md
 	$(PY) scripts/benchmark_datasets.py
 
+load-test:        ## 20 notes approved at once against a throttled mock (429 + Retry-After)
+	$(PY) scripts/load_test.py --n 20 --limit 5/1 --out docs/load_test.md
+
+lock:             ## after changing dependencies: update uv.lock and the hashed requirements.lock
+	uv lock && uv export --frozen --no-emit-project --format requirements-txt -o requirements.lock
+
+audit:            ## known vulnerabilities in all locked dependencies (pip-audit)
+	uv export --frozen --all-extras --no-emit-project --format requirements-txt -o /tmp/techdoc-all.lock
+	uvx pip-audit -r /tmp/techdoc-all.lock --require-hashes --disable-pip
+
+sbom:             ## CycloneDX SBOM of the Python dependencies -> sbom-python.cdx.json
+	uvx --from cyclonedx-bom cyclonedx-py requirements requirements.lock --output-format JSON -o sbom-python.cdx.json
+
 clean:
-	rm -rf outbox/*.json outbox/history logs/*.jsonl logs/*.log .pytest_cache .hypothesis
+	rm -rf outbox/*.json outbox/history logs/*.jsonl logs/*.log logs/queue.sqlite3* .pytest_cache .hypothesis

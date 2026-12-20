@@ -22,14 +22,15 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from . import grounding, questions
+from . import billing, canary, changes, grounding, identity, questions, secret_registry
 from .adapters import BaseAdapter, get_adapter
 from .config import load_config, resolve_path
 from .edits import ParsedEdit, parse_edit
-from .dynamics import DynamicsClient, WriteBlocked, append_audit, build_payload
+from .dynamics import DynamicsClient, WriteBlocked, append_audit, build_payload, workorder_id
+from .outbox_queue import OutboxQueue, queue_path
 from .extract import extract
 from .guardrail import RedactionContext, SecretLeakError, assert_clean, scan_and_redact, scan_obj
-from .guardrail.llm_check import make_llm_check
+from .guardrail import llm_check as l4
 from .injection import quarantine, quarantine_obj
 from .models import (SECTIONS, ApprovalResult, Bericht, DraftResult, Eintrag, Finding, Herkunft, Rueckfrage,
                      Ticket)
@@ -39,6 +40,10 @@ log = logging.getLogger("techdoc.pipeline")
 
 class InputError(ValueError):
     """Unusable input (German message, safe to show)."""
+
+
+class GuardrailSelfTestFailed(InputError):
+    """The canary self-test failed: no drafts until fixed (German message, names only)."""
 
 
 EXPOSURE_TASKS: dict[str, str] = {
@@ -112,16 +117,40 @@ def run_pipeline(note: str | None, ticket: dict[str, Any] | Ticket, adapter: Bas
         # answers become extra note lines; they pass the guardrail like everything else
         note += "\n" + "\n".join(a.antwort.strip() for a in answers if a.antwort.strip())
 
+    # ---- guardrail self-test (canary): fail closed if the live guardrail misses a fresh canary
+    selftest = canary.ensure(cfg)
+    if not selftest.ok:
+        raise GuardrailSelfTestFailed(
+            f"Geheimnisfilter-Selbsttest fehlgeschlagen ({', '.join(selftest.failed)}) – Entwürfe sind gesperrt, "
+            "bis die Ursache behoben ist (Prüfung: techdoc canary)")
+
     # ---- pass 1: before anything else sees the data (also before validation errors could echo values)
-    ctx = RedactionContext()
+    fp_key = secret_registry.load_key()
+    allow = frozenset()
+    if fp_key is not None and isinstance(ticket_raw, dict):
+        allow = secret_registry.SecretRegistry(secret_registry.registry_path(cfg), fp_key).allowed(
+            str(ticket_raw.get("kunde") or ""))
+    ctx = RedactionContext(fp_key=fp_key, allow_fps=allow)
     gcfg = cfg.get("guardrail", {})
     llm_check = None
-    if gcfg.get("llm_check"):
-        llm_check = make_llm_check(cfg["ollama"]["url"], gcfg.get("llm_check_model", "qwen3:8b"))
+    l4_mode = l4.mode_of(gcfg.get("llm_check", "off"))
+    l4_down = False
+    if l4_mode != "off":
+        if l4.reachable(cfg["ollama"]["url"]):
+            llm_check = l4.make_llm_check(cfg["ollama"]["url"], gcfg.get("llm_check_model", "qwen3:8b"),
+                                          only_uncertain=l4_mode == "uncertain")
+        else:
+            l4_down = True
     emin = int(gcfg.get("entropy_min_len", 16))
     red_note, f_note = scan_and_redact(note, ctx, feld="notiz", entropy_min_len=emin, llm_check=llm_check)
     red_ticket, f_ticket = scan_obj(ticket_raw, ctx, entropy_min_len=emin, llm_check=llm_check)
     findings = f_note + f_ticket
+    if ctx.allowlisted:
+        ctx.warnings.append(f"{ctx.allowlisted} Zeichenfolge(n) nicht geschwärzt: von der Teamleitung für diesen Kunden "
+                            "als „kein Geheimnis“ freigegeben")
+    if l4_down and (l4.candidate_sentences(red_note) or l4.candidate_sentences(json.dumps(red_ticket, ensure_ascii=False))):
+        ctx.warnings.append("Schicht 4 (lokales Modell) nicht erreichbar: Sätze mit Zugangsdaten-Begriffen ohne "
+                            "Fund wurden nicht zusätzlich geprüft – bitte bei der Freigabe darauf achten")
     try:
         tk = Ticket.model_validate(red_ticket)
     except ValidationError as exc:
@@ -167,17 +196,39 @@ def run_pipeline(note: str | None, ticket: dict[str, Any] | Ticket, adapter: Bas
     input_text = red_note + "\n" + _ticket_text(red_ticket)
     bericht, violations, removed = grounding.check(bericht, input_text, tk, injections)
 
+    # ---- Änderungen the model forgot: suggested from lasting changes in Arbeiten
+    if cfg.get("pipeline", {}).get("suggest_changes", True):
+        n_sug = changes.suggest(bericht)
+        if n_sug:
+            warnings.append(f"{n_sug} Änderung(en) aus den Arbeiten vorgeschlagen (Herkunft „vorschlag“) – bitte prüfen")
+
     # ---- exposure response + follow-up questions
     bericht.folgeaufgaben += _exposure_items(findings)
+    if fp_key is not None and ctx.keyed:
+        reg = secret_registry.SecretRegistry(secret_registry.registry_path(cfg), fp_key)
+        for hit in reg.check(tk.kunde, ctx.keyed):
+            ph = hit["platzhalter"]
+            if hit["andere_kunden"]:
+                warnings.append(f"{ph} wurde auch bei {hit['andere_kunden']} anderen Kunden gesehen – "
+                                "Wiederverwendung über Kunden hinweg")
+                bericht.folgeaufgaben.append(Eintrag(
+                    text=f"{ph} wird auch bei {hit['andere_kunden']} anderen Kunden verwendet: bei allen betroffenen "
+                         "Kunden ändern (Register: techdoc debt list)", herkunft=Herkunft.SYSTEM))
+            if hit["rotiert_gemeldet"]:
+                warnings.append(f"{ph} war bei diesem Kunden als rotiert gemeldet, steht aber wieder in einer Notiz – "
+                                "wurde es wirklich geändert?")
     rq = questions.generate(red_note, tk, bericht, findings,
                             max_questions=int(cfg.get("pipeline", {}).get("max_questions", 3)),
                             ticket_text=_ticket_text({k: v for k, v in red_ticket.items()
                                                       if k not in ("ticket_id", "kunde", "techniker")}))
 
+    abrechnung = billing.assess(bericht, red_note)
+    warnings += [billing.warning_text(h) for h in abrechnung["zusatzleistungen"]]
+
     draft = DraftResult(bericht=bericht, findings=findings + f_out, violations=violations, entfernt=removed,
                         rueckfragen=rq, warnungen=warnings, adapter=outcome.adapter, manuell_pruefen=manuell,
                         redacted_note=red_note, redacted_ticket=red_ticket,
-                        latency_s=round(time.perf_counter() - t0, 3))
+                        latency_s=round(time.perf_counter() - t0, 3), abrechnung=abrechnung)
     draft._ctx = ctx
     log.info("Entwurf %s: %d Funde, %d entfernt, %d Rückfragen, Adapter %s", tk.ticket_id, len(draft.findings),
              len(removed), len(rq), outcome.adapter)
@@ -228,10 +279,45 @@ def _secret_reason(text: str, ctx: RedactionContext | None, where: str, feld: st
     return None
 
 
-def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, *, approver: str,
-            cfg: dict[str, Any] | None = None, client: DynamicsClient | None = None) -> ApprovalResult:
-    """Pass 3 + final gate + write. Raises WriteBlocked with German reasons."""
+def propose_not_secret(draft: DraftResult, platzhalter: str, user: identity.User, cfg: dict[str, Any]) -> tuple[int, str]:
+    """A technician says a heuristic redaction is not a secret: a proposal for the team lead.
+
+    Stores only the keyed fingerprint, a character-class mask and the redacted sentence.
+    """
+    from .explain import proposable
+    identity.require(user, "draft")
+    ctx = draft._ctx
+    f = next((x for x in draft.findings if x.platzhalter == platzhalter), None)
+    if f is None or not proposable(f):
+        raise WriteBlocked("Nur zufällig wirkende Zeichenfolgen ohne Beschriftung (Schicht 3) können als "
+                           "„kein Geheimnis“ vorgeschlagen werden")
+    if ctx is None or ctx.fp_key is None or platzhalter not in ctx.keyed:
+        raise WriteBlocked("Ausnahmen brauchen TECHDOC_FINGERPRINT_KEY")
+    sent = next((ln for ln in draft.redacted_note.splitlines() if platzhalter in ln), platzhalter)
+    reg = secret_registry.SecretRegistry(secret_registry.registry_path(cfg), ctx.fp_key)
+    try:
+        return reg.propose(draft.bericht.kunde, ctx.keyed[platzhalter][1], ctx.shapes.get(platzhalter, "?"),
+                           sent.strip(), draft.bericht.ticket_id, user.id)
+    except ValueError as exc:
+        raise WriteBlocked(str(exc)) from None
+
+
+def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, *, approver: str = "",
+            cfg: dict[str, Any] | None = None, client: DynamicsClient | None = None,
+            user: identity.User | None = None) -> ApprovalResult:
+    """Pass 3 + final gate + write. Raises WriteBlocked with German reasons.
+
+    ``user`` is the signed-in session (UI "Angemeldet als", CLI --user): it must hold the
+    approve permission, and its name becomes the approver. A bare ``approver`` string is
+    accepted for library use and the test suite (no role check).
+    """
     cfg = cfg or load_config()
+    if user is not None:
+        try:
+            identity.require(user, "approve")
+        except identity.NotAllowed as exc:
+            raise WriteBlocked(str(exc)) from None
+        approver = user.name
     approver = (approver or "").strip()
     if not approver:
         raise WriteBlocked("Freigebende Person fehlt")
@@ -264,7 +350,8 @@ def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, 
     rate = edit_rate(draft.bericht, final)
     payload = build_payload(final, approver=approver, adapter=draft.adapter,
                             redaction_count=len({f.platzhalter for f in draft.findings}), edit_rate=rate,
-                            nicht_zugeordnet=parsed.nicht_zugeordnet)
+                            nicht_zugeordnet=parsed.nicht_zugeordnet,
+                            abrechnung=billing.assess(final, draft.redacted_note))   # on the report as approved
     blob = json.dumps(payload, ensure_ascii=False)
     try:
         assert_clean(blob, ctx=ctx)
@@ -272,15 +359,27 @@ def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, 
         raise WriteBlocked(f"Abschlussprüfung: {exc}") from None
 
     client = client or DynamicsClient(cfg, resolve_path(cfg, "outbox"))
-    wid, target, path, status = client.send(payload)
+    # transactional outbox: stored first, then delivered; throttling or an outage leaves the job
+    # queued for `techdoc queue run` instead of losing the approval
+    sha = hashlib.sha256(blob.encode()).hexdigest()
+    q = OutboxQueue(queue_path(cfg))
+    job = q.enqueue(final.ticket_id, payload, sha)
+    st = q.deliver(job, client)            # raises WriteBlocked on a permanent rejection (job -> failed)
+    if st["status"] == "sent":
+        wid, target, path, status = st["workorder_id"], st["target"], st["path"] or "", st["result"]
+    else:
+        wid, target, path, status = workorder_id(final.ticket_id), "warteschlange", "", "in_warteschlange"
     audit = {
         "ts": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "ticket_id": final.ticket_id,
         "approver": approver,
+        "approver_id": user.id if user else None,
+        "approver_rolle": user.rolle if user else None,
         "adapter": draft.adapter,
         "target": target,
         "status": status,
-        "payload_sha256": hashlib.sha256(blob.encode()).hexdigest(),
+        "payload_sha256": sha,
+        "queue_job": job,
         "secrets_redacted": len({f.platzhalter for f in draft.findings}),
         "secret_types": draft.secret_types,
         "removed_unsupported": len(draft.entfernt),
@@ -288,6 +387,20 @@ def approve(draft: DraftResult, edited: Bericht | dict[str, Any] | None = None, 
         "unassigned_entries": len(parsed.nicht_zugeordnet),
     }
     append_audit(resolve_path(cfg, "audit_log"), audit)
-    return ApprovalResult(status="unveraendert" if status == "unveraendert" else "geschrieben", workorder_id=wid,
+    if ctx is not None and ctx.keyed and ctx.fp_key is not None:
+        # only approved reports count: register the credentials seen (keyed fingerprints only)
+        # only certain findings (structural, format, keyword); heuristic ones (layer 3/4) may be false
+        # alarms and must not turn into rotation debt
+        certain = {f.platzhalter for f in draft.findings if f.layer in (0, 1, 2)}
+        secret_registry.SecretRegistry(secret_registry.registry_path(cfg), ctx.fp_key).record(
+            final.kunde, final.ticket_id, {ph: v for ph, v in ctx.keyed.items() if ph in certain})
+    hinweise = list(parsed.hinweise)
+    if status == "in_warteschlange":
+        hinweise.append(f"Dynamics ist gerade ausgelastet oder nicht erreichbar: der Bericht ist freigegeben und "
+                        f"in der Warteschlange (Auftrag {job}); er wird automatisch nachgesendet (`techdoc queue run`).")
+        status_out = "in_warteschlange"
+    else:
+        status_out = "unveraendert" if status == "unveraendert" else "geschrieben"
+    return ApprovalResult(status=status_out, workorder_id=wid,
                           ziel=target, pfad=path, payload=payload, edit_rate=rate, audit=audit,
-                          hinweise=parsed.hinweise)
+                          hinweise=hinweise)

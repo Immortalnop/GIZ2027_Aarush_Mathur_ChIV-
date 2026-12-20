@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0103",
+  "kunde": "Steuerberatung GmbH",
+  "techniker": "L. Müller",
+  "kategorie": "Hyper‑V",
+  "beschreibung": "vm bootet nicht nach stromausfall",
+  "bemerkung": null
+}

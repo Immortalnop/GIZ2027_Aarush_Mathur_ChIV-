@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Mobilgeräteverwaltung: Diensthandys eines Pflegedienstes neu ausgerollt",
+  "style": "sachlich und vollständig, aber mit offenen Punkten am Ende",
+  "secrets_requested": 2,
+  "seed": 4242,
+  "round": 2
+}

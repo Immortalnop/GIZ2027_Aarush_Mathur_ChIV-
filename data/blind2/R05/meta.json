@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Telefonanlage einer Hausarztpraxis: Warteschleife und Ansage geändert",
+  "style": "mit Tippfehlern und fehlenden Satzzeichen, wie am Handy getippt",
+  "secrets_requested": 0,
+  "seed": 4242,
+  "round": 2
+}

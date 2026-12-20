@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Postfachmigration von einem lokalen Exchange nach Microsoft 365 bei einem Architekturbüro",
+  "style": "mehrere Teilprobleme durcheinander, Nachträge am Ende ('nachtrag: ...')",
+  "secrets_requested": 0,
+  "seed": 2027
+}

@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Ransomware-Verdacht bei einem Malerbetrieb, Rechner isoliert",
+  "style": "ein langer Fließtext ohne Absätze, umgangssprachlich",
+  "secrets_requested": 1,
+  "seed": 4242,
+  "round": 2
+}

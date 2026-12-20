@@ -1,0 +1,1 @@
+vm wiederboot fehler, bcdedit prüfung, dmidecode: serial 4KX-22LQ-93, hostname svh-stw01, ip 10.12.0.17, vmname sbc-01, bootcfg: /bootmgr default, rdp‑pass: N5h9!z8K2

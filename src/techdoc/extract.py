@@ -14,6 +14,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
 
+from . import segments as seglib
 from .adapters import AdapterError, AdapterUnavailable, BaseAdapter, RuleBasedAdapter
 from .glossary import hits as glossary_hits
 from .pseudonym import Pseudonymizer
@@ -54,6 +55,37 @@ Antwort:
  "aenderungen": [{"text": "USB-Kabel des Scanners ersetzt", "quelle": "usb kabel getauscht"}, {"text": "TWAIN-Treiber v3.2 installiert", "quelle": "twain treiber neu inst. (v3.2)"}, {"text": "NAS-Firmware auf 7.2.1 aktualisiert", "quelle": "nas firmware auf 7.2.1 aktualisiert"}],
  "folgeaufgaben": [{"text": "Angebot für einen zweiten Scanner erstellen", "quelle": "offen: angebot für 2. scanner"}, {"text": "Fr. Lang wegen Termin zurückrufen", "quelle": "rückruf fr. lang wg. termin"}]}"""
 
+# ---- quote mode "ids" (default): the model cites numbered pieces instead of copying text
+_EXAMPLE_NOTE = """kd. meldet scanner im EG geht nicht. usb kabel getauscht, twain treiber neu inst. (v3.2), testscan ok
+nas firmware auf 7.2.1 aktualisiert
+offen: angebot für 2. scanner, rückruf fr. lang wg. termin"""
+_EX = seglib.build(_EXAMPLE_NOTE)
+_EX_ID = {v: k for k, v in _EX.pieces.items()}
+
+
+def _ex(*pieces: str) -> str:
+    return json.dumps([_EX_ID[p] for p in pieces])
+
+
+SYSTEM_PROMPT_IDS = SYSTEM_PROMPT.replace(
+    """3. Gib für jeden Eintrag im Feld "quelle" den wörtlichen Ausschnitt aus der Notiz an, der den Eintrag belegt. Kopiere ihn exakt, ohne ihn umzuformulieren.""",
+    """3. Die Notiz ist in nummerierte Abschnitte [s1], [s2] … geteilt, Ticketangaben in [t1], [t2] …. Gib für jeden Eintrag im Feld "belege" die Nummern der Abschnitte an, die ihn belegen, z. B. ["s2"] oder ["s2", "s3"]. Nur Nummern, die in der Eingabe stehen, kein Text. Lies jeden Abschnitt im Zusammenhang seiner Zeile: Steht am Zeilenanfang "TODO", "offen" oder Ähnliches, ist die ganze Zeile noch nicht erledigt.""",
+).split("Beispiel (nur zur Veranschaulichung des Formats):")[0] + (
+    "Beispiel (nur zur Veranschaulichung des Formats):\n<notiz>\n" + _EX.numbered_note() + "\n</notiz>\nAntwort:\n"
+    '{"arbeiten": ['
+    f'{{"text": "USB-Kabel des Scanners getauscht", "belege": {_ex("usb kabel getauscht")}}}, '
+    f'{{"text": "TWAIN-Treiber neu installiert (v3.2)", "belege": {_ex("twain treiber neu inst. (v3.2)")}}}, '
+    f'{{"text": "Testscan durchgeführt, erfolgreich", "belege": {_ex("testscan ok")}}}, '
+    f'{{"text": "NAS-Firmware auf 7.2.1 aktualisiert", "belege": {_ex("nas firmware auf 7.2.1 aktualisiert")}}}],\n'
+    ' "aenderungen": ['
+    f'{{"text": "USB-Kabel des Scanners ersetzt", "belege": {_ex("usb kabel getauscht")}}}, '
+    f'{{"text": "TWAIN-Treiber v3.2 installiert", "belege": {_ex("twain treiber neu inst. (v3.2)")}}}, '
+    f'{{"text": "NAS-Firmware auf 7.2.1 aktualisiert", "belege": {_ex("nas firmware auf 7.2.1 aktualisiert")}}}],\n'
+    ' "folgeaufgaben": ['
+    f'{{"text": "Angebot für einen zweiten Scanner erstellen", "belege": {_ex("offen: angebot für 2. scanner")}}}, '
+    f'{{"text": "Fr. Lang wegen Termin zurückrufen", "belege": {_ex("rückruf fr. lang wg. termin")}}}]}}'
+)
+
 _ITEM_SCHEMA = {"type": "object", "properties": {"text": {"type": "string"}, "quelle": {"type": "string"}},
                 "required": ["text", "quelle"]}
 SCHEMA: dict[str, Any] = {
@@ -61,16 +93,35 @@ SCHEMA: dict[str, Any] = {
     "properties": {s: {"type": "array", "items": _ITEM_SCHEMA} for s in ("arbeiten", "aenderungen", "folgeaufgaben")},
     "required": ["arbeiten", "aenderungen", "folgeaufgaben"],
 }
+_ITEM_SCHEMA_IDS = {"type": "object",
+                    "properties": {"text": {"type": "string"}, "belege": {"type": "array", "items": {"type": "string"}}},
+                    "required": ["text", "belege"]}
+SCHEMA_IDS: dict[str, Any] = {
+    "type": "object",
+    "properties": {s: {"type": "array", "items": _ITEM_SCHEMA_IDS} for s in ("arbeiten", "aenderungen", "folgeaufgaben")},
+    "required": ["arbeiten", "aenderungen", "folgeaufgaben"],
+}
+QUOTE_MODES = ("ids", "text")
 
 
 class _Item(BaseModel):
     text: str
     quelle: str = ""
+    belege: list[str] = Field(default_factory=list)
 
     @field_validator("text", "quelle", mode="before")
     @classmethod
     def _s(cls, v: Any) -> str:
         return "" if v is None else " ".join(str(v).split())
+
+    @field_validator("belege", mode="before")
+    @classmethod
+    def _ids(cls, v: Any) -> list[str]:
+        if v is None:
+            return []
+        if isinstance(v, (str, int)):
+            v = [v]
+        return [str(x) for x in v if isinstance(x, (str, int))] if isinstance(v, list) else []
 
 
 class ModelOutput(BaseModel):
@@ -98,11 +149,31 @@ class ExtractOutcome:
     manuell_pruefen: bool = False
 
 
-def build_user_prompt(note: str, ticket: dict[str, Any]) -> str:
+def build_user_prompt(note: str, ticket: dict[str, Any], seg: "seglib.Segments | None" = None) -> str:
     ticket_json = json.dumps(ticket, ensure_ascii=False, indent=1)
     gloss = glossary_hits(note)
     g = ("\n\nKürzel in der Notiz: " + "; ".join(f"{k} = {v}" for k, v in gloss.items())) if gloss else ""
-    return f"<ticket>\n{ticket_json}\n</ticket>\n\n<notiz>\n{note}\n</notiz>{g}"
+    if seg is None:
+        return f"<ticket>\n{ticket_json}\n</ticket>\n\n<notiz>\n{note}\n</notiz>{g}"
+    tb = seg.numbered_ticket()
+    tb = f"\n<ticket_belege>\n{tb}\n</ticket_belege>" if tb else ""
+    return f"<ticket>\n{ticket_json}\n</ticket>{tb}\n\n<notiz>\n{seg.numbered_note()}\n</notiz>{g}"
+
+
+def quote_mode(cfg: dict[str, Any]) -> str:
+    m = str(cfg.get("pipeline", {}).get("quote_mode", "text")).strip().lower()
+    return m if m in QUOTE_MODES else "ids"
+
+
+def _resolve_quotes(sections: dict[str, list[dict[str, Any]]], seg: "seglib.Segments") -> dict[str, list[dict[str, Any]]]:
+    """Fill quelle from the cited pieces (exact text). Without valid ids, quelle stays as given (usually empty)."""
+    for items in sections.values():
+        for it in items:
+            if it.get("belege"):
+                q = seg.resolve(it["belege"])
+                if q:
+                    it["quelle"] = q[:MAX_ITEM_CHARS * 2]
+    return sections
 
 
 def _clean(data: ModelOutput) -> dict[str, list[dict[str, str]]]:
@@ -114,7 +185,7 @@ def _clean(data: ModelOutput) -> dict[str, list[dict[str, str]]]:
             if not text or text.lower() in seen:
                 continue
             seen.add(text.lower())
-            items.append({"text": text, "quelle": it.quelle.strip()[:MAX_ITEM_CHARS]})
+            items.append({"text": text, "quelle": it.quelle.strip()[:MAX_ITEM_CHARS], "belege": it.belege})
         out[sec] = items[:MAX_ITEMS_PER_SECTION]
     return out
 
@@ -138,18 +209,28 @@ def extract(adapter: BaseAdapter, note: str, ticket_for_model: dict[str, Any], c
         pseudo.add_known(ticket_for_model.get("kunde", ""), ticket_for_model.get("techniker", ""))
         send_note, send_ticket = pseudo.mask(note), pseudo.mask_obj(ticket_for_model)
 
-    user = build_user_prompt(send_note, send_ticket)
+    ids = quote_mode(cfg) == "ids"
+    seg = seglib.build(note, ticket_for_model) if ids else None          # pieces of the UNMASKED text
+    if ids and pseudo:
+        masked = seglib.Segments({k: pseudo.mask(v) for k, v in seg.pieces.items()},
+                                 [pseudo.mask(ln) for ln in seg.lines])
+        user = build_user_prompt(send_note, send_ticket, masked)
+    else:
+        user = build_user_prompt(send_note, send_ticket, seg)
+    system, schema = (SYSTEM_PROMPT_IDS, SCHEMA_IDS) if ids else (SYSTEM_PROMPT, SCHEMA)
     warnings: list[str] = []
     last_err = ""
     for attempt in (1, 2):
         prompt = user if attempt == 1 else (
             user + f"\n\nDeine letzte Antwort war ungültig ({last_err}). Antworte nur mit gültigem JSON nach dem Schema.")
         try:
-            raw = adapter.generate_json(SYSTEM_PROMPT, prompt, SCHEMA)
+            raw = adapter.generate_json(system, prompt, schema)
             data = ModelOutput.model_validate(raw)
             sections = _clean(data)
             if pseudo:
                 sections = pseudo.restore_obj(sections)
+            if seg is not None:
+                sections = _resolve_quotes(sections, seg)
             if attempt == 2:
                 warnings.append("Modellantwort erst im zweiten Versuch gültig")
             return ExtractOutcome(sections, adapter.describe(), warnings)

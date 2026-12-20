@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0004",
+  "kunde": "zeiterfassungsterminal schreinerei - sync problem",
+  "techniker": "ludwig schmidt",
+  "kategorie": "netzwerk",
+  "beschreibung": "terminal synchronisiert nicht mit dem zentralen Server, keine Datenübertragung",
+  "bemerkung": "admin pw Xy7#pR4k2 in ticket"
+}

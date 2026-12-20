@@ -1,4 +1,4 @@
-# TechDoc Agent – slides (6)
+# TechDoc Agent – slides (7)
 
 ---
 
@@ -49,12 +49,13 @@ Plus: automatic “rotate this credential” follow-up tasks · fail-closed · l
 | Generated attacks (fuzz) | 0 / 1,200 | – |
 | Over-redaction (S12 trap) | 0 | 0 |
 | Rückfragen as expected | 12 / 12 | 12 / 12 |
-| F1, normal scenarios | 0.79 | 0.85 |
+| F1, normal scenarios | 0.79 | 0.90 |
 | False alarms on 13,478 public tickets | 0 | – |
+| **Blind notes by another model, frozen first** | round 1: 11 / 31 leaked → fixed · round 2: **0 / 21** | with layer 4: 3 / 31 · **0 / 21** |
 
-- Tested on public data too: 0 false alarms on 13,478 support tickets, 99–100 % of 1,527 real vendor default passwords caught after a keyword
-- 602 automated tests in 15 s · hallucination “Toner ersetzt” caught and pinned as a test
-- Prompt injection in the ticket (S10) has no effect
+- Honest blind test: we froze notes we had never seen, scored once, published the misses, fixed them as general rules, and measured again on a fresh round
+- 99–100 % of 1,527 real vendor default passwords caught after a keyword
+- 1,130 automated tests · metamorphic tests · hallucination “Toner ersetzt” caught and pinned · prompt injection (S10) has no effect
 
 ---
 
@@ -63,17 +64,32 @@ Plus: automatic “rotate this credential” follow-up tasks · fail-closed · l
 | Azure | Proxmox |
 | --- | --- |
 | Container Apps + Azure OpenAI (EU region) | VM + Ollama/vLLM, GPU passthrough |
-| Key Vault, Entra ID | Vault, SSO proxy, separate VLAN |
+| Key Vault, Entra ID app roles (draft / approve / review) | Vault, SSO proxy, separate VLAN |
+| Service Bus queue honours Dynamics 429 + Retry-After | same send queue (SQLite) |
 | ≈ €50–150 / month | ≈ €3,000 one-off |
+
+Built and tested behind the mock: roles, send queue (20 approvals at once, throttled: all delivered once, 0 leaks), canary self-test, drift alerts, deletion plan · Supply chain: locked + hashed deps, pip-audit, image scan, SBOM
 
 **Recommendation: hybrid** – local by default, Azure as peak fallback. Names pseudonymised before any cloud call.
 EU AI Act Art. 14 (human approval) · DSGVO Art. 5/25/28
 
 ---
 
-## 6 · Business case & next steps
+## 6 · Beyond the brief
+
+- **Same password at several customers?** Keyed fingerprints (no value stored) warn the technician
+- **Secret debt:** every credential seen stays open until rotated; “rotated” but seen again → flagged
+- **Canary:** the guardrail tests itself hourly with fresh random secrets; failure blocks drafting (it already found 2 real gaps)
+- **Why redacted?** Each placeholder explains itself; “not a secret” proposals decided by a team lead, seeing only a class mask
+- **Unbilled work:** minutes on site + “nebenbei / zusätzlich / auf Wunsch” flagged for billing
+- Briefing before a visit · drift monitoring · local voice dictation
+
+---
+
+## 7 · Business case & next steps
 
 - 20 technicians × 5 jobs × 8 min saved ≈ **2,800 hours / year**
 - Day one: **Altbestand-Scan** finds plaintext secrets in old tickets (5 of 8 in our sample)
-- Next: pilot in shadow mode with 3 technicians → real Dataverse API → native-speaker review of the German
+- Next: pilot in shadow mode with 3 technicians → blind round with human-written notes → real Dataverse API + Entra ID → native-speaker review of the German
+- Compliance pack ready: DSFA, deletion plan, EU AI Act note (not high-risk as designed)
 - Thank you – live demo

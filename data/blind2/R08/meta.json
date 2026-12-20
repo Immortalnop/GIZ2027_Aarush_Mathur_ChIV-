@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Switch im Lager einer Spedition ausgefallen, Ersatzgerät eingebaut",
+  "style": "chronologisch mit Uhrzeiten, gemischt Deutsch und englische IT-Begriffe",
+  "secrets_requested": 2,
+  "seed": 4242,
+  "round": 2
+}

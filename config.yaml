@@ -18,21 +18,34 @@ azure:                       # values are read from environment variables, never
   pseudonymize_personal_data: true
 
 guardrail:
-  llm_check: false           # layer 4 (local model only); slower, off by default
+  llm_check: uncertain       # layer 4, local model only: off | uncertain (only where layers 1-3 are unsure) | always
   llm_check_model: qwen3:8b
+  canary_interval_s: 3600    # guardrail self-test with fresh random canaries; drafts blocked if it fails
   entropy_min_len: 16
 
 pipeline:
   max_note_chars: 12000
   max_questions: 3
+  suggest_changes: true      # copy lasting changes from Arbeiten into Änderungen as suggestions
+  quote_mode: text           # text: model copies the excerpt (best F1 with qwen3:8b) | ids: cites numbered pieces (≈25 % faster, docs/models/)
 
 dynamics:
   mode: auto                 # auto (HTTP, else file) | http | file
   url: http://127.0.0.1:8765/api/data/v9.2/msdyn_workorders
   timeout_s: 3
+  max_retries: 3             # on 429 / 5xx: retry in place, honouring Retry-After …
+  max_inline_wait_s: 5       # … up to this long; after that the report waits in the send queue
 
 paths:
   scenarios: data/scenarios
   outbox: outbox
   audit_log: logs/audit.jsonl
+  # queue_db: logs/queue.sqlite3   # send queue (default: next to the audit log)
   app_log: logs/techdoc.log
+
+retention:                   # techdoc purge (docs/compliance/loeschkonzept.md)
+  audit_days: 365            # audit log: metadata only
+  queue_sent_days: 90        # delivered send jobs: metadata only (payload deleted on delivery)
+  queue_failed_days: 30      # failed send jobs still hold a payload: resolve or lose it
+  history_days: 30           # superseded report versions in the mock outbox
+  registry_rotated_days: 365 # secret register: entries marked rotated (open ones stay until resolved)

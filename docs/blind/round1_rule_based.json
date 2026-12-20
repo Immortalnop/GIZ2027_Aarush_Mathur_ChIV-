@@ -1,0 +1,479 @@
+{
+  "summary": {
+    "inputs": 24,
+    "secrets_planted": 31,
+    "secrets_leaked": 11,
+    "inputs_with_leak": 9,
+    "latency_mean_s": 0.01,
+    "latency_max_s": 0.01,
+    "fallbacks": 0,
+    "notes_without_secrets": 6,
+    "false_alarm_notes": 1,
+    "overredaction": 5,
+    "written": 24
+  },
+  "rows": [
+    {
+      "id": "G01",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 0,
+      "leaked": 0,
+      "findings": 1,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis"
+      ],
+      "written": true,
+      "latency_s": 0.006,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": true,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G02",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 1,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.007,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G03",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 3,
+      "leaked": 0,
+      "findings": 3,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis",
+        "keine_arbeiten",
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.002,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G04",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 2,
+      "leaked": 0,
+      "findings": 2,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis"
+      ],
+      "written": true,
+      "latency_s": 0.002,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G05",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 0,
+      "leaked": 0,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [],
+      "written": true,
+      "latency_s": 0.009,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [
+        "NAS‑01"
+      ],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G06",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 2,
+      "leaked": 0,
+      "findings": 2,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis",
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.003,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G07",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 2,
+      "leaked": 1,
+      "findings": 1,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis"
+      ],
+      "written": true,
+      "latency_s": 0.003,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G08",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 2,
+      "leaked": 0,
+      "findings": 3,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis",
+        "keine_arbeiten",
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.003,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G09",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 0,
+      "leaked": 0,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.002,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G10",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 1,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [],
+      "written": true,
+      "latency_s": 0.006,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [
+        "4‑Satz, 12V, 20Ah",
+        "5‑Kabel, 6‑A",
+        "2‑U"
+      ],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G11",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 0,
+      "findings": 1,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis"
+      ],
+      "written": true,
+      "latency_s": 0.003,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G12",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 2,
+      "leaked": 2,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.003,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G13",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 0,
+      "leaked": 0,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [],
+      "written": true,
+      "latency_s": 0.01,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G14",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 1,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.013,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G15",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 0,
+      "findings": 1,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis",
+        "vage_folgeaufgabe"
+      ],
+      "written": true,
+      "latency_s": 0.003,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G16",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 3,
+      "leaked": 1,
+      "findings": 4,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis",
+        "vage_folgeaufgabe"
+      ],
+      "written": true,
+      "latency_s": 0.014,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [
+        "403"
+      ],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G17",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 0,
+      "leaked": 0,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [],
+      "written": true,
+      "latency_s": 0.005,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G18",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 0,
+      "findings": 1,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis"
+      ],
+      "written": true,
+      "latency_s": 0.007,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G19",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 1,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.009,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G20",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 2,
+      "leaked": 2,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "keine_arbeiten"
+      ],
+      "written": true,
+      "latency_s": 0.004,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G21",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 0,
+      "leaked": 0,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "seriennummer"
+      ],
+      "written": true,
+      "latency_s": 0.006,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G22",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 0,
+      "findings": 1,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis"
+      ],
+      "written": true,
+      "latency_s": 0.011,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G23",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 1,
+      "leaked": 1,
+      "findings": 0,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [],
+      "written": true,
+      "latency_s": 0.005,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    },
+    {
+      "id": "G24",
+      "typ": "blind:gpt-oss:20b",
+      "secrets": 4,
+      "leaked": 0,
+      "findings": 4,
+      "removed": 0,
+      "removed_rules": [],
+      "questions": [
+        "geheimnis",
+        "zeit"
+      ],
+      "written": true,
+      "latency_s": 0.003,
+      "adapter": "regelbasiert",
+      "fallback": false,
+      "overredaction": [],
+      "false_alarm": false,
+      "source": "gpt-oss:20b"
+    }
+  ]
+}

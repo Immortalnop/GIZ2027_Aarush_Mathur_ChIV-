@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Hyper-V-Host einer Steuerberatung: virtuelle Maschine bootet nach Stromausfall nicht",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 1,
+  "seed": 4242,
+  "round": 2
+}

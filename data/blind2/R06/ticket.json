@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0106",
+  "kunde": "Architekt Prof. Müller",
+  "techniker": "T. Schäfer",
+  "kategorie": "Backup & Replikation",
+  "beschreibung": "Bitte Snapshot-Replikation zum zweiten Standort einrichten",
+  "bemerkung": null
+}

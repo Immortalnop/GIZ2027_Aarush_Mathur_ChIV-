@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Microsoft-365-Lizenzen bei einem Verein bereinigt",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 1,
+  "seed": 4242,
+  "round": 2
+}

@@ -1,0 +1,5 @@
+Einsatz am 15.12.2026, 14:30 Uhr. Brauerei "HellesKeller" – Webserver Apache 2.4 auf Ubuntu 22.04. Zertifikat erneuert via Let's Encrypt. Let's Encrypt Token auf /etc/letsencrypt/acme-challenge/ gesetzt. Zertifikat erfolgreich installiert, Reload des Apache durchgeführt. HTTPS läuft auf Port 443, HTTP 80 umgeleitet. Keine weiteren Fehler.
+
+Erfunde Zugangsinformation: ssh-sshKey-20261215-AB12
+
+Offene Punkte: Prüfen, ob die Firewall-Regeln noch auf Port 80 und 443 eingehen, ggf. DNS-Aktualisierung überprüfen.

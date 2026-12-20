@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Outlook-Profil eines Geschäftsführers beschädigt, Kalender fehlen",
+  "style": "chronologisch mit Uhrzeiten, gemischt Deutsch und englische IT-Begriffe",
+  "secrets_requested": 1,
+  "seed": 4242,
+  "round": 2
+}

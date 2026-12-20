@@ -19,6 +19,8 @@ import unicodedata
 
 from rapidfuzz import fuzz
 
+from .segments import JOIN
+
 from .glossary import expand
 from .guardrail.scanner import PLACEHOLDER_RE
 from .models import SECTIONS, Bericht, Eintrag, EntferntesEintrag, Herkunft, Ticket, Verstoss
@@ -149,15 +151,17 @@ def check(bericht: Bericht, input_text: str, ticket: Ticket | None = None,
 def _check_item(sec: str, e: Eintrag, inp: str, inp_compact: str, inp_numbers: set[str],
                 inp_placeholders: set, inj: list[str]) -> list[tuple[str, str]]:
     reasons: list[tuple[str, str]] = []
-    q = norm(e.quelle)
     if len(_compact(e.quelle)) < 3:
         reasons.append(("quelle_fehlt", "Kein wörtlicher Beleg aus der Eingabe angegeben"))
     else:
-        score = fuzz.partial_ratio(q, inp) if len(q) <= len(inp) else fuzz.ratio(q, inp)
+        # several cited pieces ("a … b") are checked one by one: each must be in the input
+        parts = [norm(p) for p in e.quelle.split(JOIN) if len(_compact(p)) >= 1] or [norm(e.quelle)]
+        score = min(fuzz.partial_ratio(q, inp) if len(q) <= len(inp) else fuzz.ratio(q, inp) for q in parts)
         if score < SOURCE_THRESHOLD:
             reasons.append(("quelle", f"Beleg nicht in der Eingabe gefunden (Übereinstimmung {score:.0f} %)"))
         for s in inj:
-            if fuzz.partial_ratio(q, s) >= SOURCE_THRESHOLD or fuzz.partial_ratio(s, q) >= SOURCE_THRESHOLD:
+            if any(fuzz.partial_ratio(q, s) >= SOURCE_THRESHOLD or fuzz.partial_ratio(s, q) >= SOURCE_THRESHOLD
+                   for q in parts):
                 reasons.append(("injektion", "Beleg stammt aus einer verdächtigen Anweisung im Ticket"))
                 break
 

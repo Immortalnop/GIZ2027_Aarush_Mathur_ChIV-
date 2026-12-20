@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0017",
+  "kunde": "Musterfirma GmbH",
+  "techniker": "Jan Müller",
+  "kategorie": "Sicherheits‑/Zertifikate",
+  "beschreibung": "Domain Controller Zertifikat abgelaufen, Benutzer erhalten Warnungen im Client",
+  "bemerkung": null
+}

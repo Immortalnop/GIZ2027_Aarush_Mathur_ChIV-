@@ -1,0 +1,8 @@
+{
+  "ticket_id": "T-2027-0024",
+  "kunde": "ansprechpartner: max mustermann, anwaltskanzlei, 1234 rechtsweg, berlin\nziel: workstation eines ausgeschiedenen rechnungswesen‑mitarbeiters zurücksetzen\n",
+  "techniker": "t: lutz@techhaus.de",
+  "kategorie": "hardware",
+  "beschreibung": "arbeitsplatz neu aufsetzen, alle daten löschen, neue konto‑daten anlegen",
+  "bemerkung": "c3 und c4 werden in der interne ticketbemerkung aufgeführt"
+}

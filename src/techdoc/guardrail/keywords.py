@@ -26,7 +26,8 @@ _W = r"A-Za-zÄÖÜäöüß"
 _KW_LONG = r"""(?:
     pass(?:wort|wörter|woerter|word|phrase) | passwd
   | kennw(?:ort|örter|oerter)
-  | zugangs(?:daten|code) | anmelde(?:daten|kennung) | login-?daten | credentials?
+  | zugangs(?:daten|code|info(?:rmation)?(?:en)?) | anmelde(?:daten|kennung|info(?:rmation)?(?:en)?)
+  | login-?daten | credentials?
   | (?:t[üu]r|alarm|entsperr|sicherheits|tresor)code | pin-?code
   | api[-_ ]?(?:key|schl[üu]ssel|token|secret) | apikey
   | access[-_ ]?(?:key|token) | secret[-_ ]?key | client[-_ ]?secret | auth[-_ ]?token | bearer[-_ ]?token
@@ -41,7 +42,7 @@ _KW_LONG = r"""(?:
 _KW_SHORT = r"(?:kennw\.|pwd|pw|pin|puk|psk|token|secret|key|pass)"
 
 KEYWORD_RE = re.compile(
-    rf"(?P<kw>{_KW_LONG}|(?<![{_W}0-9]){_KW_SHORT})(?![{_W}]|-[{_W}])",
+    rf"(?P<kw>{_KW_LONG}|(?<![{_W}0-9]){_KW_SHORT})(?:e?s(?=[ \t]*[:=]))?\d{{0,2}}(?![{_W}]|-[{_W}])",
     re.IGNORECASE | re.VERBOSE,
 )
 _CONTEXT_PREFIX = re.compile(rf"((?:[{_W}0-9]{{1,20}}[-_ ]?){{1,3}})$")
@@ -60,7 +61,7 @@ def _context(text: str, start: int) -> str:
     return m.group(1) if m else ""
 
 
-_SEP = re.compile(rf"^(?:[ \t]+[{_W}0-9.\-/()]+){{0,3}}?[ \t]*(?::|=|->|=>|→)[ \t]*(?:\n[ \t]*)?")
+_SEP = re.compile(rf"^(?:[ \t]+[{_W}0-9.\-/()]+){{0,3}}?[ \t]*(?::|=|->|=>|→)[ \t]*(?:\n[ \t]*){{0,2}}")
 # "Passwort - X": a spaced dash. Weaker than a colon ("Passwort - Kunde ruft zurück"),
 # so the value must also look like a secret.
 _DASH_SEP = re.compile(rf"^(?:[ \t]+[{_W}0-9.()]+){{0,3}}?[ \t]+[-–—][ \t]+")
@@ -75,14 +76,15 @@ _LOGIN_PAIR = re.compile(
 _WORD_CONN = re.compile(
     r"^[ \t]*(?:\((?:neu|alt|new|old)\)[ \t]*)?"
     r"(?P<conn>ist[ \t]+jetzt|ist[ \t]+nun|ist|lautet|lautete|lauten|war|wäre|sind|is|was|"
-    r"(?:gesetzt|ge[äa]ndert|umgestellt|zur[üu]ckgesetzt)[ \t]+(?:auf|in|zu)|auf)\b[ \t:]*(?:\n[ \t]*)?",
+    r"(?:gesetzt|ge[äa]ndert|umgestellt|zur[üu]ckgesetzt)[ \t]+(?:auf|in|zu)|auf)\b[ \t:]*(?:\n[ \t]*){0,2}",
     re.IGNORECASE,
 )
 _FILLER_WORD_CONN = re.compile(
-    rf"^(?:[ \t]+[{_W}0-9.\-/()]+){{1,4}}?[ \t]+(?P<conn>ist|lautet|lautete|lauten|war|is|was)\b[ \t:]*(?:\n[ \t]*)?",
+    rf"^(?:[ \t]+[{_W}0-9.\-/()]+){{1,4}}?[ \t]+(?P<conn>ist|lautet|lautete|lauten|war|is|was)\b[ \t:]*(?:\n[ \t]*){{0,2}}",
     re.IGNORECASE,
 )
-_BARE = re.compile(r"^(?:[ \t]+|[ \t]*\n[ \t]*)")
+_CONNECTORS = {"ist", "lautet", "lautete", "lauten", "war", "is", "was"}
+_BARE = re.compile(r"^(?:[ \t]*\n(?:[ \t]*\n)?[ \t]*|[ \t]+)")   # value on the next line, one blank line allowed
 _QUOTED = re.compile(r"^([\"'„“‚‘»«`])(.{1,80}?)([\"'“”‘’«»`])")
 _TOKEN = re.compile(r"^\S+")
 _PAIR = re.compile(r"^[ \t]*/[ \t]*(\S+)")
@@ -133,7 +135,7 @@ _DESCRIPTION_CUES = re.compile(
 _REVERSED = re.compile(
     r"(?<!\S)(?P<v>\S{4,64})[ \t]+(?:ist|war|wäre|als|is)[ \t]+(?:das|der|die|unser|ihr|sein|the)?[ \t]*"
     r"(?:neue[snr]?|aktuelle[snr]?|alte[snr]?|new)?[ \t]*(?:[A-Za-zÄÖÜäöüß0-9]+-)*"
-    r"(?:passwort|kennwort|pw|pin|password|wlan-schl[üu]ssel|schl[üu]ssel|key)\b",
+    r"(?:passwort|kennwort|pw|pin|password|wlan-schl[üu]ssel|schl[üu]ssel|key|token|zugangscode|code)\b",
     re.IGNORECASE,
 )
 
@@ -207,6 +209,12 @@ def find_keyword_spans(text: str) -> list[tuple[int, int, str, str]]:
         explicit = False
         m = _SEP.match(rest)
         if m:
+            fill = [w for w in re.split(r"[ \t]+", rest[: m.end()].strip(" \t:=->→\n")) if w]
+            if any(looks_secret(w) for w in fill) or any(w.lower() in _CONNECTORS for w in fill[:-1]):
+                # "Kennwort lautet ab3D:Xy9q": the "filler" before ":"/"=" is the start of the value;
+                # the connector rules below take the whole token after "lautet"/"ist"
+                m = None
+        if m:
             explicit = True
         elif _DASH_SEP.match(rest):
             m = _DASH_SEP.match(rest)            # not explicit: value must look like a secret
@@ -279,8 +287,8 @@ def find_keyword_spans(text: str) -> list[tuple[int, int, str, str]]:
             e = e + pair.end()
 
         # value broken across a line: "pw: Pete\nrsen!Gast#77"
-        if e < len(text) and text[e] == "\n":
-            nxt = re.match(r"\n[ \t]*(\S{2,32})[ \t]*(?=\n|$)", text[e : e + 40])
+        if e < len(text) and text[e:e + 40].lstrip(" \t").startswith("\n"):
+            nxt = re.match(r"[ \t]*\n(?:[ \t]*\n)?[ \t]*(\S{2,32})[ \t]*(?=\n|$)", text[e : e + 80])
             if nxt and (looks_secret(nxt.group(1)) or len(_core(value)) <= 6):
                 if _core(nxt.group(1)).lower() not in STOPWORDS:
                     e = e + nxt.end(1)

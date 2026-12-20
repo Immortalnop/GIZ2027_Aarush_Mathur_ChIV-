@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Freigegebener Netzwerkdrucker im Lehrerzimmer einer Grundschule nicht erreichbar",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 1,
+  "seed": 2027
+}

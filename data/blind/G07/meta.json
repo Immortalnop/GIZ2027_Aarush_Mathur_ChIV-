@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "VPN-Client für Außendienstmitarbeiter einer Spedition verbindet nicht",
+  "style": "mit Tippfehlern und fehlenden Satzzeichen, wie am Handy getippt",
+  "secrets_requested": 1,
+  "seed": 2027
+}

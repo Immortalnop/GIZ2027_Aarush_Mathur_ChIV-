@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "NAS in einer Steuerkanzlei meldet defekte Festplatte, RAID wird neu aufgebaut",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 0,
+  "seed": 2027
+}

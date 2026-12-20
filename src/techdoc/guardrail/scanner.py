@@ -63,6 +63,14 @@ class RedactionContext:
     by_value: dict[str, str] = field(default_factory=dict)  # sha256(value) -> placeholder
     fingerprints: set[tuple[int, str]] = field(default_factory=set)
     warnings: list[str] = field(default_factory=list)
+    # keyed HMAC per placeholder, for reuse detection across customers (secret_registry.py);
+    # only set when a key is configured. The value itself is never kept.
+    fp_key: bytes | None = None
+    keyed: dict[str, tuple[str, str]] = field(default_factory=dict)   # placeholder -> (typ, hmac)
+    shapes: dict[str, str] = field(default_factory=dict)              # placeholder -> class mask (no characters)
+    # per-customer "not a secret" exceptions approved by a team lead (keyed HMACs), layer 3 only
+    allow_fps: frozenset[str] = frozenset()
+    allowlisted: int = 0
 
     def _h(self, s: str) -> str:
         return hashlib.sha256(self.salt + s.encode("utf-8")).hexdigest()
@@ -76,6 +84,13 @@ class RedactionContext:
         ph = f"[GEHEIMNIS:{typ}_{n}]"
         self.by_value[key] = ph
         self.remember(value)
+        if self.fp_key is not None:
+            from ..secret_registry import SKIP_TYPES, keyed_fp
+            if typ not in SKIP_TYPES:
+                self.keyed[ph] = (typ, keyed_fp(self.fp_key, value))
+        if typ == "HOCH_ENTROPIE":
+            from ..explain import shape
+            self.shapes[ph] = shape(value.strip())
         return ph
 
     def remember(self, value: str) -> None:
@@ -140,7 +155,11 @@ def detect(text: str, *, entropy: bool = True, entropy_min_len: int = 16,
         raw += find_entropy_spans(text, entropy_min_len)
     if llm_check is not None:
         try:
-            raw += [(s, e, "UMSCHRIEBEN", "llm") for s, e in llm_check(text)]
+            if getattr(llm_check, "accepts_covered", False):
+                found = llm_check(text, covered=[(s, e) for s, e, _, _ in raw])
+            else:
+                found = llm_check(text)
+            raw += [(s, e, "UMSCHRIEBEN", "llm") for s, e in found]
         except Exception as exc:  # layer 4 is optional; layers 1-3 still apply
             if ctx is not None:
                 ctx.warnings.append(f"LLM-Prüfung (Schicht 4) nicht verfügbar: {type(exc).__name__}")
@@ -212,6 +231,11 @@ def scan_and_redact(text: str, ctx: RedactionContext | None = None, *, feld: str
     try:
         t = normalize(text)
         spans = detect(t, entropy=entropy, entropy_min_len=entropy_min_len, llm_check=llm_check, ctx=ctx)
+        if ctx.allow_fps and ctx.fp_key is not None:
+            from ..secret_registry import keyed_fp
+            kept = [sp for sp in spans if not (sp[3] == 3 and keyed_fp(ctx.fp_key, t[sp[0]:sp[1]]) in ctx.allow_fps)]
+            ctx.allowlisted += len(spans) - len(kept)
+            spans = kept
         findings: list[Finding] = []
         for s, e, typ, layer in sorted(spans, key=lambda x: x[0]):   # number placeholders in reading order
             findings.append(Finding(typ=typ, layer=layer, feld=feld, start=s, end=e,

@@ -29,6 +29,10 @@ _HOMOGLYPHS = str.maketrans({
     "ο": "o", "α": "a", "ν": "v", "ρ": "p", "ι": "i", "κ": "k", "τ": "t", "υ": "u",
     "Ο": "O", "Α": "A", "Β": "B", "Ε": "E", "Ζ": "Z", "Η": "H", "Ι": "I", "Κ": "K",
     "Μ": "M", "Ν": "N", "Ρ": "P", "Τ": "T", "Υ": "Y", "Χ": "X",
+    # hyphens that look like "-" (U+2010 hyphen, U+2011 non-breaking, U+2012 figure dash, minus
+    # signs); en/em dashes stay, they separate prose. Without this "403‑Fehlermeldung" reads as
+    # one random token and "Admin‑Passwort" is not seen as a compound.
+    "\u2010": "-", "\u2011": "-", "\u2012": "-", "\u2043": "-", "\u2212": "-", "\ufe63": "-", "\uff0d": "-",
 })
 
 # five or more single non-space characters separated by single spaces

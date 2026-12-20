@@ -1,0 +1,11 @@
+1. terminal 5.2 fw 1.0.3, no sync
+2. server ip 192.168.10.12
+3. sync cron @2:00
+4. error 500: timeout
+5. check ntp
+6. user root pw 8v$9B@f3z (in ticket)
+7. user admin pw Xy7#pR4k2
+8. restart terminal
+9. test sync
+10. ok
+11. note: admin pw im ticket

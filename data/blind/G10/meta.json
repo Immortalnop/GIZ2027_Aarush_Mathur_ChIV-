@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "USV im Serverschrank eines Hotels piept, Batterietausch",
+  "style": "mehrere Teilprobleme durcheinander, Nachträge am Ende ('nachtrag: ...')",
+  "secrets_requested": 1,
+  "seed": 2027
+}

@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Neue Laptops per Intune für zwei Auszubildende einer Versicherungsagentur eingerichtet",
+  "style": "mit Tippfehlern und fehlenden Satzzeichen, wie am Handy getippt",
+  "secrets_requested": 2,
+  "seed": 2027
+}

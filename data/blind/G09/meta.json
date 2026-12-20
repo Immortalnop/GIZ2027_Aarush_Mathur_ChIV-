@@ -1,0 +1,7 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Lizenzserver für CAD-Software in einem Ingenieurbüro vergibt keine Lizenzen",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 0,
+  "seed": 2027
+}

@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Druckkosten-Abrechnung in einer Hochschulbibliothek fehlerhaft",
+  "style": "mit Tippfehlern und fehlenden Satzzeichen, wie am Handy getippt",
+  "secrets_requested": 1,
+  "seed": 4242,
+  "round": 2
+}

@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Bildschirme und Dockingstations in einem Coworking-Space getauscht",
+  "style": "mehrere Teilprobleme durcheinander, Nachträge am Ende ('nachtrag: ...')",
+  "secrets_requested": 0,
+  "seed": 4242,
+  "round": 2
+}

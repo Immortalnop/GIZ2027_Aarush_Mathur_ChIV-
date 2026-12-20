@@ -1,0 +1,8 @@
+{
+  "source": "gpt-oss:20b",
+  "topic": "Datev-Arbeitsplatz in einer Lohnbuchhaltung nach Rechnertausch neu eingerichtet",
+  "style": "sehr knapp, Stichpunkte, kaum Großschreibung, Abkürzungen",
+  "secrets_requested": 2,
+  "seed": 4242,
+  "round": 2
+}

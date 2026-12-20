@@ -1,0 +1,8 @@
+Scanner an MFP hat nicht mehr datei speichern im netzwerkordner. Kunde meldet das seit 2h, d.h. das device hat die Verbindung zu \server01\druck gescheitert
+Tried to ping 192.168.1.45 - OK
+Checkged das firewall rule 445 offen, ja. 
+Feld 1: set up mfp via web UI, user admin, pass P@ssw0rd123! (z.b. 3rd party app), dann noch mal neu starten
+Nach restart ist die option "Save to Network" wieder aktiv
+Tested, PDF wird gespeichert. 
+Kunde bestätigt. 
+---
