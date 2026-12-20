@@ -25,7 +25,9 @@ MODES = ("off", "uncertain", "always")
 _CUE = re.compile(
     r"(?i)pass|kennw|\bpw\b|\bpin\b|zugang|login|anmelde|schl[üu]ssel|\bkey\b|code|token|secret|credential|wlan|admin"
 )
-_SENT = re.compile(r"[^.!?\n]+[.!?]?")
+# A sentence ends at . ! ? only when whitespace or the end follows: "admin.brandt / X", "Update 18.2"
+# and "\\nas01" stay in one piece (a dot inside a user name used to split the password off).
+_SENT = re.compile(r"(?:[^.!?\n]|[.!?]+(?=[^\s.!?]))+[.!?]*")
 
 PROMPT = ("Enthält der folgende Satz ein Passwort, einen Schlüssel oder Zugangsdaten, "
           "auch umschrieben (z. B. 'Firmenname plus Jahreszahl')? Die bloße Erwähnung, dass ein "

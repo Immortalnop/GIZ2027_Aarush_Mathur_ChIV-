@@ -429,7 +429,7 @@ lockfiles, runs pip-audit, scans the built image with Trivy and keeps CycloneDX 
 (`docs/supply_chain.md`). The image installs dependencies from the hashed `requirements.lock`.
 
 Azure (Container Apps + Azure OpenAI in an EU region + Key Vault + Entra ID) and Proxmox (VM/LXC with
-Ollama or vLLM, GPU passthrough, internal VLAN) are described in [`docs/report.md`](docs/report.md).
+Ollama or vLLM, GPU passthrough, internal VLAN) are described in the technical report, [`docs/report.pdf`](docs/report.pdf).
 
 ## Project structure
 
@@ -510,10 +510,10 @@ GIZ2027_Aarush_Mathur_ChIV/
 │   ├── samples/ticket_export.csv  sample old-ticket export for scan-history
 │   ├── blind/, blind2/            frozen blind sets (round 1 G01–G24, round 2 R01–R20)
 │   └── external/                  downloaded public datasets (git-ignored)
-├── tests/                         35 test files, 1,372 tests (+ `-m llm`, `-m voice`)
+├── tests/                         35 test files, 1,381 tests (+ `-m llm`, `-m voice`)
 ├── docs/
-│   ├── report.md                  technical report incl. Azure/Proxmox plan
-│   ├── slides.md                  presentation (7 slides)
+│   ├── report.pdf                 technical report incl. Azure/Proxmox plan
+│   ├── slides.pdf                 presentation (7 slides)
 │   ├── demo_script.md             10-minute live demo
 │   ├── results.md / .json         rule-based evaluation
 │   ├── results_ollama.md / .json  qwen3:8b evaluation
@@ -544,7 +544,7 @@ GIZ2027_Aarush_Mathur_ChIV/
 | change what counts as a secret | `src/techdoc/guardrail/` (layer files), then `make test`: the leak, fuzz and false-alarm tests must stay green |
 | add a model backend | new file in `src/techdoc/adapters/`, register it in `adapters/__init__.py`; the egress gate applies automatically if `is_cloud = True` |
 | read results | `docs/results.md` (rule-based), `docs/results_ollama.md`, `docs/models/`, `docs/blind/` |
-| submission documents | `docs/report.md`, `docs/slides.md`, `docs/demo_script.md`, `docs/compliance/` |
+| submission documents | `docs/report.pdf`, `docs/slides.pdf`, `docs/demo_script.md`, `docs/compliance/` |
 
 ## Scenarios
 
@@ -575,7 +575,7 @@ are synthetic.
 - Sign-in, Key Vault and the Dynamics Web API are simulated (demo users, an environment variable, the mock).
 - 12 scenarios are a small evaluation set; F1 uses fuzzy matching against hand-written gold reports.
 - The Dynamics payload is *modelled after* `msdyn_workorder`; the real Web API, Entra ID auth and option sets
-  are designed in `docs/report.md`, not built.
+  are designed in the technical report (`docs/report.pdf`), not built.
 - The German scenarios should be reviewed by a native-speaking IT technician.
 - The Claude adapter is tested with a fake client only; a real request (sign-in + credits) has not been run.
   No F1, latency or cost figures exist for cloud models.

@@ -71,6 +71,21 @@ def test_always_asks_every_cue_sentence(fake):
     assert len(fake.asked) == 2
 
 
+def test_dot_inside_a_word_does_not_split_the_sentence():
+    # "admin.brandt" used to end the sentence: the model saw "Admin-Login dafür: admin." and the
+    # password after the dot was left in the text
+    sents = [x[2] for x in l4.candidate_sentences("Update 18.2 installiert. Admin-Login dafür: admin.brandt / "
+                                                   "Kanzlei#4711 (bitte rotieren!!). Drucker ok.")]
+    assert sents == ["Admin-Login dafür: admin.brandt / Kanzlei#4711 (bitte rotieren!!)."]
+
+
+def test_layer4_masks_the_whole_sentence_with_a_dotted_user(fake):
+    fake.yes = ("Hundenamen", "admin.")
+    clean, _ = scan_and_redact("Login am Server: admin.mueller, Kennwort wie immer der Hundename. Drucker ok.",
+                               llm_check=l4.make_llm_check(only_uncertain=True))
+    assert "mueller" not in clean and "Hundename" not in clean and "Drucker ok" in clean
+
+
 def test_no_cue_word_no_call(fake):
     scan_and_redact("Drucker getestet, Toner getauscht.", llm_check=l4.make_llm_check(only_uncertain=True))
     assert fake.asked == []

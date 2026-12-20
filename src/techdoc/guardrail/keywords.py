@@ -69,8 +69,11 @@ _DASH_SEP = re.compile(rf"^(?:[ \t]+[{_W}0-9.()]+){{0,3}}?[ \t]+[-–—][ \t]+"
 # with a user/password pair, because "Login" and "Zugang" alone are everyday words.
 _LOGIN_PAIR = re.compile(
     rf"(?<![{_W}0-9])(?:[{_W}0-9]{{1,20}}-)?(?:zugang|zug[äa]nge|login|logins|anmeldung|benutzerkonto|account)"
-    rf"(?![{_W}])[ \t]*(?:[:=]|->|→)?[ \t]*"
-    r"(?P<u>[\w.@\\-]{2,64})[ \t]*/[ \t]*(?P<v>[^\s/]{3,128})",
+    # up to three filler words, but only before an explicit separator: "Admin-Login dafür: u / p",
+    # "Login für Fr. Yilmaz: u / p"
+    rf"(?![{_W}])(?:(?:[ \t]+[{_W}0-9.()]+){{1,3}}?[ \t]*(?:[:=]|->|→)|[ \t]*(?:[:=]|->|→)?)[ \t]*"
+    # "user / password" or "user:password" (the colon form without spaces, so "Login 09:00" stays prose)
+    r"(?P<u>[\w.@\\-]{2,64})(?:[ \t]*/[ \t]*|:)(?P<v>[^\s/]{3,128})",
     re.IGNORECASE,
 )
 _WORD_CONN = re.compile(

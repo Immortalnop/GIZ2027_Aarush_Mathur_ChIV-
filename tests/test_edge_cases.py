@@ -50,6 +50,10 @@ def test_scan_obj_key_redaction_keeps_structure_and_paths_clean():
     ("Zugang: admin / Tr0ub4dor&3", "Tr0ub4dor&3"),
     ("login admin/Sommer2026!, danach getestet", "Sommer2026!"),
     ("Benutzerkonto: buchhaltung / Lohn#2026x", "Lohn#2026x"),
+    # filler words before the colon, a dot in the user name, the user:password form
+    ("Admin-Login dafür: admin.brandt / Kanzlei#4711 (bitte rotieren)", "Kanzlei#4711"),
+    ("Login für Fr. Yilmaz: yilmaz / Lohn#2026x", "Lohn#2026x"),
+    ("Login: admin.brandt:Kanzlei#4711", "Kanzlei#4711"),
 ])
 def test_login_forms_redacted(text, secret):
     out, f = scan_and_redact(text, RedactionContext())
@@ -62,6 +66,7 @@ def test_login_forms_redacted(text, secret):
     "Login-Seite /owa/auth erreichbar", "Zugang Laufwerk S:/Daten freigegeben", "Passwort - zurückgesetzt",
     "Passwort - siehe Doku", "Kennwort - Kunde vergibt neues selbst", "Passwort-Richtlinie - Mindestlänge 12",
     "Drucker - Treiber neu", "Zugang: Fr. Roth / Empfang eingerichtet", "Login 09:00/09:30",
+    "Login 09:00", "Login geprüft: 10:30", "Login dafür: Outlook/Teams getestet", "Zugang für Kunden: VPN/Citrix",
 ])
 def test_login_rules_do_not_overredact(text):
     assert scan_and_redact(text, RedactionContext())[1] == []

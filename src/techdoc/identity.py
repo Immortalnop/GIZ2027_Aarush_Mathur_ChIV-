@@ -5,7 +5,7 @@ for Microsoft Entra ID; the UI offers "Angemeldet als" and the CLI takes --user.
 takes the approver from that session, never from a free-text box, and the audit log
 records the user id and role.
 
-Production (designed, see docs/report.md "Identität"): the app is registered in Entra ID,
+Production (designed, see the deployment plan in docs/report.pdf): the app is registered in Entra ID,
 users sign in with OIDC (MSAL), and the same fields come from the ID token:
 ``oid`` -> User.id, ``name`` -> User.name, app roles ``TechDoc.Draft`` /
 ``TechDoc.Approve`` / ``TechDoc.Review`` -> permissions. Nothing else in the code changes.
